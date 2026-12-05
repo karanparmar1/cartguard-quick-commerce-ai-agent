@@ -1,0 +1,39 @@
+# Secrets - never commit API keys
+.env
+.env.*
+!.env.example
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python bytecode / caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Test / coverage output
+.coverage
+.coverage.*
+htmlcov/
+
+# Packaging / build artifacts
+*.egg-info/
+build/
+dist/
+
+# Google ADK local state (sessions, artifacts, logs)
+.adk/
+*.db
+*.sqlite3
+
+# MCP auth cache (mcp-remote OAuth tokens)
+.mcp-auth/
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
