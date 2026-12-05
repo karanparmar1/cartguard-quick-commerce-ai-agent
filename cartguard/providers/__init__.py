@@ -5,14 +5,21 @@ Adding a platform = one data file in this package + one line below. See docs/PRO
 
 from __future__ import annotations
 
-from .base import RISKY_NAME_TOKENS, ProviderSpec, ProviderSpecError, Status
+from .base import (
+    RISKY_NAME_TOKENS,
+    WRITE_NAME_TOKENS,
+    ProviderSpec,
+    ProviderSpecError,
+    Status,
+)
+from .bigbasket import BIGBASKET
 from .blinkit import BLINKIT
 from .swiggy_instamart import SWIGGY_INSTAMART
 from .zepto import ZEPTO
 
 DEFAULT_PROVIDER = "zepto"
 
-_PROVIDERS: tuple[ProviderSpec, ...] = (ZEPTO, SWIGGY_INSTAMART, BLINKIT)
+_PROVIDERS: tuple[ProviderSpec, ...] = (ZEPTO, SWIGGY_INSTAMART, BIGBASKET, BLINKIT)
 _REGISTRY: dict[str, ProviderSpec] = {p.id: p for p in _PROVIDERS}
 _ALIASES: dict[str, str] = {
     "instamart": "swiggy_instamart",
@@ -63,6 +70,7 @@ __all__ = [
     "ProviderUnavailableError",
     "Status",
     "UnknownProviderError",
+    "WRITE_NAME_TOKENS",
     "get_provider",
     "list_providers",
     "normalize_provider_id",

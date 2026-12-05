@@ -41,6 +41,8 @@ SWIGGY_INSTAMART = ProviderSpec(
         "get_cart",  # read-only
         "update_cart",  # mutating, cart only; replaces the entire cart
     ),
+    # Used by the comparison path (no LLM): lookups only, never cart writes.
+    read_only_tools=("get_addresses", "search_products", "get_cart"),
     forbidden_tools=frozenset(
         {
             "checkout",  # places and confirms an order

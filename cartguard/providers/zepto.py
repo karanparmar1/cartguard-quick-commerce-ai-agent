@@ -43,6 +43,15 @@ ZEPTO = ProviderSpec(
         "view_cart",
         "update_cart",
     ),
+    # Used by the comparison path (no LLM): lookups only, never selection or cart writes.
+    read_only_tools=(
+        "search_products",
+        "search_multiple_products",
+        "get_product_details",
+        "get_location_serviceability",
+        "list_saved_addresses",
+        "view_cart",
+    ),
     forbidden_tools=frozenset(
         {
             "create_order",
