@@ -115,6 +115,42 @@ MUTANTS: list[tuple[str, str, str, str]] = [
         "in_stock=all(flag is True for flag in flags),",
         "in_stock=True,",
     ),
+    (
+        "matcher treats products with different pack sizes as the same",
+        "cartguard/compare/matching.py",
+        "if pack_a is None or pack_b is None or pack_a != pack_b:",
+        "if pack_a is None or pack_b is None:",
+    ),
+    (
+        "matcher treats products with different variant words as the same",
+        "cartguard/compare/matching.py",
+        'return "likely" if not only_a and not only_b else None',
+        'return "likely"',
+    ),
+    (
+        "matcher ignores a brand that disagrees",
+        "cartguard/compare/matching.py",
+        "if a.brand and b.brand and tokens(a.brand) != tokens(b.brand):",
+        "if False:",
+    ),
+    (
+        "comparison names an out-of-stock offer as cheapest",
+        "cartguard/compare/comparison.py",
+        "stocked = [o for o in self.best_by_provider().values() if o.in_stock]",
+        "stocked = list(self.best_by_provider().values())",
+    ),
+    (
+        "partial word matches are compared as if they were full matches",
+        "cartguard/compare/matching.py",
+        "if hits == len(wanted):",
+        "if hits:",
+    ),
+    (
+        "matcher ignores a clearly different MRP",
+        "cartguard/compare/matching.py",
+        "if verdict is None or not _mrp_disagrees(a, b):",
+        "if verdict is None or True:",
+    ),
 ]
 
 
