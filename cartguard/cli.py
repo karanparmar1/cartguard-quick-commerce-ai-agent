@@ -1,8 +1,10 @@
-"""``cartguard`` command line: init, doctor, config, models, providers, use."""
+"""``cartguard`` command line: init, doctor, config, models, providers, use, search."""
 
 from __future__ import annotations
 
 import argparse
+import asyncio
+import dataclasses
 import getpass
 import os
 import sys
@@ -151,6 +153,40 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
+def _search(settings, query: str):
+    """One read-only search through the model-free gateway (replaced in tests)."""
+    from .compare import ReadOnlyGateway
+
+    async def go():
+        async with ReadOnlyGateway(settings) as gateway:
+            return await gateway.search(query)
+
+    return asyncio.run(go())
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    """Search the active platform and rank results by price per unit. Reads only."""
+    from .compare import GatewayError, ReadOnlyViolation
+    from .compare.render import format_table
+    from .compare.zepto import UnexpectedResponse
+
+    try:
+        settings, _ = resolve()
+        if args.provider:
+            settings = dataclasses.replace(settings, provider=args.provider)
+        spec = get_provider(settings.provider)
+        print(f"Searching {spec.display_name} for {args.query!r} (read-only)...\n")
+        result = _search(settings, args.query)
+    except (ConfigError, UnknownProviderError, ProviderUnavailableError) as exc:
+        print(f"✗ {exc}")
+        return 1
+    except (GatewayError, ReadOnlyViolation, UnexpectedResponse) as exc:
+        print(f"✗ {exc}")
+        return 1
+    print(format_table(result, limit=args.limit))
+    return 0
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     """Create .env with your Gemini API key (hidden input), verified before saving."""
     if ENV_PATH.exists() and not args.force:
@@ -204,6 +240,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("value", help="provider id (see `cartguard providers`) or model name")
     s.add_argument("--no-verify", action="store_true", help="(model) skip the live check")
     s.set_defaults(func=cmd_use)
+
+    s = sub.add_parser("search", help="find a product and rank it by price per unit (read-only)")
+    s.add_argument("query", help='e.g. "amul taaza milk 500 ml"')
+    s.add_argument("--provider", help="search this provider instead of the configured one")
+    s.add_argument("--limit", type=int, default=10, help="rows to show (default 10)")
+    s.set_defaults(func=cmd_search)
 
     s = sub.add_parser("doctor", help="verify the setup end to end")
     s.add_argument("--offline", action="store_true", help="skip network checks")
