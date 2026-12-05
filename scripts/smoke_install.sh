@@ -19,11 +19,13 @@ python3 -m venv "$TMP/venv"
 cd "$TMP" # leave the repo so imports cannot fall back to source
 "$TMP/venv/bin/cartguard" providers >/dev/null
 "$TMP/venv/bin/python" - <<'PY'
+from cartguard.compare import ReadOnlyGateway, parse_pack  # shipped in the wheel
 from cartguard.agent import build_agent
 from cartguard.config import resolve
 from cartguard.providers import ProviderUnavailableError, UnknownProviderError, list_providers
 
-assert {p.id for p in list_providers()} >= {"zepto", "swiggy_instamart", "blinkit"}
+assert {p.id for p in list_providers()} >= {"zepto", "swiggy_instamart", "bigbasket", "blinkit"}
+assert parse_pack("1 pack (500 ml)").amount == 500
 
 for provider in ("zepto", "swiggy_instamart"):
     agent = build_agent(resolve(env={"CARTGUARD_PROVIDER": provider, "GOOGLE_API_KEY": "x"})[0])

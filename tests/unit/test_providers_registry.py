@@ -53,8 +53,13 @@ MUST_FORBID = {
 }
 
 
-def test_registry_contains_the_three_platforms():
-    assert {p.id for p in list_providers()} == {"zepto", "swiggy_instamart", "blinkit"}
+def test_registry_contains_all_known_platforms():
+    ids = {p.id for p in list_providers()}
+    assert ids == {"zepto", "swiggy_instamart", "bigbasket", "blinkit"}
+
+
+def test_only_zepto_and_instamart_can_run_today():
+    assert {p.id for p in RUNNABLE} == {"zepto", "swiggy_instamart"}
 
 
 @pytest.mark.parametrize(
@@ -79,6 +84,16 @@ def test_unknown_provider_fails_closed_with_helpful_message():
         get_provider("instamrt")
     assert "zepto" in str(exc.value) and "swiggy_instamart" in str(exc.value)
     assert "blinkit" not in str(exc.value)  # not runnable, so not offered
+    assert "bigbasket" not in str(exc.value)
+
+
+def test_bigbasket_is_planned_until_its_tools_are_reviewed():
+    with pytest.raises(ProviderUnavailableError) as exc:
+        get_provider("bigbasket")
+    message = str(exc.value).lower()
+    assert "mcp.bigbasket.com" in message and "classified" in message
+    spec = next(p for p in list_providers() if p.id == "bigbasket")
+    assert spec.safe_tools == () and spec.read_only_tools == ()  # no tool name is ever guessed
 
 
 def test_blinkit_is_planned_and_explains_why():
@@ -159,3 +174,33 @@ def test_instamart_tool_catalogue_matches_swiggy_docs():
 def test_zepto_catalogue_matches_live_server_check():
     """Matches the 23 tools observed on the live Zepto server on 2026-12-05."""
     assert len(get_provider("zepto").classified_tools) == 23
+
+
+READ_ONLY_SNAPSHOT = {
+    "zepto": {
+        "search_products",
+        "search_multiple_products",
+        "get_product_details",
+        "get_location_serviceability",
+        "list_saved_addresses",
+        "view_cart",
+    },
+    "swiggy_instamart": {"get_addresses", "search_products", "get_cart"},
+}
+
+
+@pytest.mark.parametrize("spec", RUNNABLE, ids=lambda s: s.id)
+class TestReadOnlyConformance:
+    """The comparison path may only ever read. Changing this set needs a deliberate PR."""
+
+    def test_read_only_tools_match_reviewed_snapshot(self, spec):
+        assert set(spec.read_only_tools) == READ_ONLY_SNAPSHOT[spec.id]
+
+    def test_read_only_is_a_subset_of_the_allowlist(self, spec):
+        assert set(spec.read_only_tools) <= set(spec.safe_tools)
+
+    def test_read_only_never_contains_a_write_or_selection_tool(self, spec):
+        from cartguard.providers import WRITE_NAME_TOKENS
+
+        assert not [t for t in spec.read_only_tools if any(w in t for w in WRITE_NAME_TOKENS)]
+        assert "update_cart" not in spec.read_only_tools

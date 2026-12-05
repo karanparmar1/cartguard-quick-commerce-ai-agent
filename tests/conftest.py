@@ -74,6 +74,54 @@ async def _collect(runner: InMemoryRunner, session_id: str, text: str) -> Turn:
     return turn
 
 
+def fake_server_params(
+    provider_id: str,
+    log_path: Path,
+    *,
+    inject: tuple[str, ...] = (),
+    products: list | None = None,
+) -> StdioConnectionParams:
+    """Connection to the fake platform exposing the provider's FULL surface plus a new tool."""
+    spec: ProviderSpec = get_provider(provider_id)
+    surface = sorted(spec.safe_tools + tuple(spec.forbidden_tools) + (EXTRA_UNREVIEWED_TOOL,))
+    env = {
+        "FAKE_MCP_LOG": str(log_path),
+        "FAKE_MCP_TOOLS": json.dumps(surface),
+        "FAKE_MCP_INJECT": json.dumps(list(inject)),
+    }
+    if products is not None:
+        env["FAKE_MCP_PRODUCTS"] = json.dumps(products)
+    return StdioConnectionParams(
+        server_params=StdioServerParameters(
+            command=sys.executable, args=[str(FAKE_SERVER)], env=env
+        ),
+        timeout=30,
+    )
+
+
+@asynccontextmanager
+async def open_gateway(provider_id: str, tmp_path: Path, *, products: list | None = None, **kw):
+    """A ReadOnlyGateway on the fake platform; yields (gateway, server_calls_reader)."""
+    from cartguard.compare import ReadOnlyGateway
+
+    log_path = tmp_path / f"gw-{provider_id}.jsonl"
+    gateway = ReadOnlyGateway(
+        Settings(provider=provider_id),
+        connection_params=fake_server_params(provider_id, log_path, products=products),
+        **kw,
+    )
+
+    def server_calls() -> list[str]:
+        if not log_path.exists():
+            return []
+        return [json.loads(x)["tool"] for x in log_path.read_text().splitlines() if x]
+
+    try:
+        yield gateway, server_calls
+    finally:
+        await gateway.close()
+
+
 def make_rig(
     provider_id: str,
     script: list,

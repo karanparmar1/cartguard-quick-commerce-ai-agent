@@ -276,3 +276,54 @@ def test_probe_and_list_models_build_their_client_with_that_version(monkeypatch)
     diagnostics.probe_model(KEY, "m")
     diagnostics.list_models(KEY)
     assert seen == [diagnostics.GEMINI_API_VERSION] * 2
+
+
+# --- cartguard search (read-only, model-free) -------------------------------------------------
+
+
+def _fake_result():
+    from cartguard.compare import Offer, SearchResult
+
+    def o(name, price, pack, stock=5, ad=False):
+        return Offer("zepto", f"id-{name}", name, price, price + 200, pack, stock, ad)
+
+    return SearchResult(
+        "zepto",
+        (
+            o("Big", 8000, "1 L"),
+            o("Small", 1800, "200 ml", ad=True),
+            o("Gone", 100, "1 L", stock=0),
+        ),
+        skipped=1,
+    )
+
+
+def test_cli_search_prints_ranked_table_without_ids_and_with_honest_footer(monkeypatch, capsys):
+    from cartguard import cli
+
+    monkeypatch.setattr(cli, "_search", lambda settings, q: _fake_result())
+    assert cli.main(["search", "milk", "--provider", "zepto"]) == 0
+    out = capsys.readouterr().out
+    assert out.index("Big") < out.index("Small") < out.index("Gone")  # per-unit order, OOS last
+    assert "OUT OF STOCK" in out and "sponsored" in out and "id-" not in out
+    assert "Item prices only" in out and "1 result(s) could not be read" in out
+
+
+@pytest.mark.parametrize("provider", ["blinkit", "bigbasket", "nope"])
+def test_cli_search_refuses_planned_and_unknown_providers(capsys, provider):
+    from cartguard import cli
+
+    assert cli.main(["search", "milk", "--provider", provider]) == 1
+    assert "✗" in capsys.readouterr().out
+
+
+def test_cli_search_reports_platform_problems_instead_of_crashing(monkeypatch, capsys):
+    from cartguard import cli
+    from cartguard.compare import AdapterUnavailable
+
+    def boom(settings, q):
+        raise AdapterUnavailable("not verified yet")
+
+    monkeypatch.setattr(cli, "_search", boom)
+    assert cli.main(["search", "milk", "--provider", "swiggy_instamart"]) == 1
+    assert "not verified yet" in capsys.readouterr().out

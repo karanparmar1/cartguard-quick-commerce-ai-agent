@@ -95,3 +95,39 @@ def test_planned_provider_rules():
             unsupported_reason="r",
             safe_tools=("view_cart",),
         )
+
+
+@pytest.mark.parametrize(
+    "writer", ["update_cart", "select_store", "set_address", "add_item", "remove_item"]
+)
+def test_read_only_tools_cannot_include_a_writing_tool(writer):
+    with pytest.raises(ProviderSpecError, match="write-named"):
+        make(
+            safe_tools=("search_products", "view_cart", writer),
+            read_only_tools=("search_products", writer),
+        )
+
+
+def test_read_only_tools_must_be_allowlisted_first():
+    with pytest.raises(ProviderSpecError, match="not in safe_tools"):
+        make(read_only_tools=("search_products", "get_everything"))
+
+
+def test_planned_provider_cannot_declare_read_only_tools():
+    with pytest.raises(ProviderSpecError, match="must not expose"):
+        ProviderSpec(
+            id="x",
+            display_name="X",
+            status="planned",
+            docs_url="u",
+            verification="v",
+            unsupported_reason="r",
+            read_only_tools=("search_products",),
+        )
+
+
+def test_valid_read_only_subset_builds():
+    assert make(read_only_tools=("search_products", "view_cart")).read_only_tools == (
+        "search_products",
+        "view_cart",
+    )
