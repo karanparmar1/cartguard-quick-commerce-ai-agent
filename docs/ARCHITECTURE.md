@@ -119,7 +119,7 @@ See [PROVIDERS.md](PROVIDERS.md). It is one data file plus tests; no core change
   Blinkit's documented page tools.
 - **Experimental status is explicit.** Honest labels beat inflated claims.
 
-## Future: price-comparison UI (design, not built)
+## Price-comparison UI (steps 1-2 built, UI not built)
 
 Goal: search items and see which platform is cheaper. Checking out always stays in the platform's
 own app; the UI never gets an order button.
@@ -135,7 +135,12 @@ explicitly confirmed feature, never the default.
 state (`test_two_providers_running_concurrently_cannot_leak_into_each_other`); `ToolPolicy` is
 independent of the model; login is per provider.
 
-**What must be built first**
+**Built (December 2026):** `cartguard/compare/` provides the LLM-free read path
+(`ReadOnlyGateway`), per-provider `read_only_tools`, exact integer-paise money, strict pack-size
+parsing, per-unit ranking and the Zepto response parser, all behind `cartguard search`. Instamart
+search waits for a real-login check of its response shape.
+
+**Still to build, in this order**
 
 1. A deterministic, **LLM-free read path**: call only search/read tools through the same
    `ToolPolicy`, returning structured results. Prices must come from tool output, never from model text.

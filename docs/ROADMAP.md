@@ -11,7 +11,7 @@ CartGuard prepares and compares carts. It never places an order or takes payment
 | D1 | Cart edits and deletions require explicit user confirmation. |
 | D2 | The repo is public, on the owner's personal GitHub. |
 | D3 | Instamart is promoted to production only after a real-login test passes end to end. |
-| D4 | Blinkit: wait for an official MCP server first; a browser-session adapter is the later fallback. |
+| D4 | Blinkit: wait for an official MCP server first; a browser-session adapter is the later fallback. Re-checked 2026-12-05: still no endpoint. BigBasket added as planned: it has an MCP endpoint but no published tools. |
 | D5 | Compare charges, item effective price and final cart price across the enabled apps. Free models only. |
 | D6 | One search bar. Selected products update a temporary cart per app. Nearby saved addresses are listed automatically, or the user enters a location. Local web page or ADK Web. |
 | D7 | Out-of-stock items appear at the top of each app's cart, clearly marked, and can be removed. |
@@ -47,7 +47,7 @@ These keep the "never orders, never pays" promise true while the product grows.
 |-------|-------|------------------------|
 | 0 | Safe cart-only agent, Zepto supported, Instamart experimental (done) | `make check`, `make mutation`, `make smoke` |
 | 1 | Live-verify Instamart with a real login; promote or fix | User signs in; `make eval --provider swiggy_instamart` |
-| 2 | Read-only compare engine: structured search, per-provider read-only tools, product matcher, location handling | Unit and scenario tests; mutation checks cover the new tool subsets |
+| 2 | Read-only compare engine: structured search, per-provider read-only tools, product matcher, location handling. **Started:** gateway, read-only subsets, Zepto parser, pack sizes, unit-price ranking, `cartguard search`. **Left:** Instamart parser, cross-platform product matcher, location handling | Unit and scenario tests; mutation checks cover the new tool subsets |
 | 3 | Cart engine: snapshot, diff, confirm, write, restore, real totals where exposed | Per-platform probe of fee fields first; confirmation flow tested |
 | 4 | Local web UI: search bar, product picker, per-app carts, out-of-stock on top, address picker, confirmations | UI never reaches an order/payment tool; localhost + Origin check |
 | 5 | Auth and session UX: per-app login state, session lifetime, graceful failures | Expiry and failure scenarios tested |

@@ -65,3 +65,17 @@ scraping, do not add it as an MCP provider. Mark it `planned` with the reason (s
 | `supported` | Tool list checked against the real server **and** the cart flow tested with a real login |
 | `experimental` | Implemented from official documentation; say exactly what was not tested |
 | `planned` | Refuses to run; must explain why and link the source |
+
+## Read-only tools (comparison path)
+
+`read_only_tools` is the subset of `safe_tools` that only *reads*: search, product details,
+serviceability, cart view. The model-free comparison gateway can call nothing else. Rules, enforced
+by `ProviderSpec` and tests: it must be a subset of `safe_tools`, and no name may contain `update_`,
+`select_`, `set_`, `add_` or `remove_`. Search results are only parsed once the provider's real
+responses have been inspected (see `cartguard/compare/zepto.py`); until then
+`cartguard search` reports that the format is not verified instead of guessing.
+
+## When the platform publishes no tool list (BigBasket)
+
+Sign in, list the real tools, and classify every one. Do not infer names from other platforms.
+A provider with unclassified tools stays `planned`.

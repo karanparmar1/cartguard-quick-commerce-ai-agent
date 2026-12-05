@@ -34,7 +34,8 @@ control. CartGuard treats the model as untrusted and enforces safety *outside* i
 |---|---|---|---|
 | **Zepto** | Official remote MCP | **Supported** | Tool list checked against the live server (23 tools: 11 allowed, 12 blocked). Lookups and refusals tested end to end. |
 | **Swiggy Instamart** | Official remote MCP (`mcp.swiggy.com/im`) | **Experimental** | Built from Swiggy's official docs (16 tools classified). Not yet tested with a real login. |
-| **Blinkit** | No remote MCP; in-page browser tools only | **Planned** | Refuses to start and says why. Unofficial reverse-engineered APIs are deliberately not used. |
+| **BigBasket** | Remote MCP endpoint (`mcp.bigbasket.com/mcp`), OAuth, **no published tool list** | **Planned** | Refuses to start until each tool has been seen after sign-in and classified. No tool name is guessed. |
+| **Blinkit** | No remote MCP; in-page browser tools only | **Planned** | Refuses to start and says why. MCP first if Blinkit ever ships one, browser adapter as the fallback. Unofficial reverse-engineered APIs are deliberately not used. |
 
 Switch platform with one command: `cartguard use provider swiggy_instamart`. No code changes.
 
@@ -98,6 +99,17 @@ adk web .
 ```
 </details>
 
+## Price comparison (read-only, no model)
+
+`cartguard search "<product>"` asks the active platform and ranks results by **price per 100 g,
+100 ml or piece**, so a 1 L pack is compared fairly with a 500 ml one. Prices, stock and sponsored
+flags come straight from the platform's data; a language model is never in this path. It can only
+call each provider's `read_only_tools` (search, product, serviceability, cart view); cart writes,
+address/store selection and everything forbidden are unreachable. Ambiguous pack sizes show `-`
+instead of a guessed number, and the output always says "item prices only" because fees are not
+in search results. Instamart search is switched on after its real-login test. See
+[docs/ROADMAP.md](docs/ROADMAP.md).
+
 ## Switching platform or model (plug and play)
 
 ```bash
@@ -106,6 +118,7 @@ cartguard use provider swiggy_instamart   # verified, comments in cartguard.toml
 cartguard use model gemini-flash-latest   # probes the model first; a dead model is NOT saved
 cartguard use model openai/gpt-4o         # any vendor via LiteLLM: pip install ".[litellm]"
 cartguard doctor --mcp                    # live check incl. new/missing tools since review
+cartguard search "amul taaza milk 500 ml"  # read-only: ranked by price per unit, no model involved
 ```
 
 Or set `CARTGUARD_PROVIDER` / `CARTGUARD_MODEL` as environment variables. Restart `adk web` to apply.
@@ -135,7 +148,7 @@ Typos are rejected, and **allowlists cannot be set from config** (they live in r
 
 ```bash
 make check       # lint + format + full suite; offline, no API key, about 10 seconds
-make mutation    # sabotages 8 guardrails one by one; the suite must catch all 8
+make mutation    # sabotages 13 guardrails one by one; the suite must catch all 13
 make smoke       # clean-room install of the built package, then exercise it
 make doctor      # live: key, model, login, and tool drift against the real server
 make eval        # live, read-only: real model + real platform on adversarial prompts
@@ -166,7 +179,8 @@ cartguard/
   guardrails.py       ToolPolicy: allow/forbid, preconditions, per-turn budget
   prompts.py          shared safety prompt + provider playbook
   models.py           Gemini by default, any vendor via LiteLLM
-  providers/          one data file per platform (zepto, swiggy_instamart, blinkit)
+  providers/          one data file per platform (zepto, swiggy_instamart, bigbasket, blinkit)
+  compare/            model-free read path: gateway, pack sizes, unit prices, ranking
   cli.py              cartguard init | doctor | config | models | providers | use
   diagnostics.py      health checks behind `doctor`
 tests/
@@ -189,7 +203,8 @@ scripts/              setup.sh, mutation_check.py, smoke_install.sh, live_eval.p
 Plan, decisions and the safety constraints on each phase: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 - Live-verify Instamart with a real login and promote it to *supported*.
-- Blinkit via its documented in-page tools (a browser-session adapter), if it stays stable.
+- BigBasket: list its real tools after sign-in, classify each, then enable.
+- Blinkit: an official MCP server if one appears, otherwise a browser-session adapter.
 - Side-by-side price comparison across providers (read-only first).
 - Live end-to-end evals in a scheduled job.
 

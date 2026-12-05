@@ -8,6 +8,8 @@ depends on per-provider tool allowlists. Read this before editing.
 - Never add a checkout, payment, order, wallet, UPI or address/account-editing tool (for example
   `create_order`, `checkout`, `confirm_order`) to any provider's `safe_tools`. Do not "temporarily"
   add them for testing.
+- `read_only_tools` may only contain tools that read. Never add cart-write or selection tools there.
+- Prices shown to users come from platform data via `cartguard/compare/`, never from model text.
 - Never print, log or commit values from `.env`, or order history / addresses from traces.
 - Keep the `UNTRUSTED TOOL OUTPUT` section in `cartguard/prompts.py`.
 - Allowlists live in `cartguard/providers/`, never in config files. Do not add config keys that
@@ -19,7 +21,8 @@ depends on per-provider tool allowlists. Read this before editing.
 
 ## Layout
 
-`cartguard/providers/` (one data file per platform) · `cartguard/guardrails.py` (ToolPolicy) ·
+`cartguard/providers/` (one data file per platform) · `cartguard/compare/` (model-free read path) ·
+`cartguard/guardrails.py` (ToolPolicy) ·
 `cartguard/agent.py` (wiring) · `cartguard/prompts.py` · `cartguard/config.py` · `cartguard/models.py`
 · `tests/unit` · `tests/integration` · `docs/ARCHITECTURE.md` · `docs/THREAT_MODEL.md`.
 
