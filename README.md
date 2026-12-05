@@ -110,9 +110,17 @@ instead of a guessed number, and the output always says "item prices only" becau
 in search results. Works for Zepto and Swiggy Instamart. Instamart prices are in rupees and Zepto's
 in paise; both are converted exactly and the unit price is cross-checked against the platform's own.
 Instamart has several saved addresses, so it asks which one: `--address Home` (tag or id prefix) or
-`--near "lat,lng"`. Matching the same product across apps is not built yet, so unrelated items can
-appear. See [docs/ROADMAP.md](docs/ROADMAP.md) and
+`--near "lat,lng"`. Results that match only some of your words are ranked lower and labelled
+"partial match". See [docs/ROADMAP.md](docs/ROADMAP.md) and
 [docs/COMPETITIVE_ANALYSIS.md](docs/COMPETITIVE_ANALYSIS.md).
+
+`cartguard compare` lines up the **same product** across the apps you name. Two offers are paired
+only when the pack size is identical and readable, the name words are identical, the brand does not
+disagree and the MRP is close. A clearly different MRP downgrades the pair to "likely same - check".
+Anything unproven stays in its own row: a missed pairing is safe, a wrong one would invent a
+saving. (Found live: a fresh pouch and a long-life carton of the same brand looked alike by name
+and had MRPs of ₹30 and ₹40.) Each app is priced for its own location, and the output reminds you
+to check both point at the same place.
 
 ## Switching platform or model (plug and play)
 
@@ -123,6 +131,7 @@ cartguard use model gemini-flash-latest   # probes the model first; a dead model
 cartguard use model openai/gpt-4o         # any vendor via LiteLLM: pip install ".[litellm]"
 cartguard doctor --mcp                    # live check incl. new/missing tools since review
 cartguard search "amul taaza milk 500 ml"  # read-only: ranked by price per unit, no model involved
+cartguard compare "amul taaza milk" --providers zepto swiggy_instamart --address Home  # same product, side by side
 ```
 
 Or set `CARTGUARD_PROVIDER` / `CARTGUARD_MODEL` as environment variables. Restart `adk web` to apply.
@@ -152,7 +161,7 @@ Typos are rejected, and **allowlists cannot be set from config** (they live in r
 
 ```bash
 make check       # lint + format + full suite; offline, no API key, about 10 seconds
-make mutation    # sabotages 16 guardrails one by one; the suite must catch all 16
+make mutation    # sabotages 22 guardrails one by one; the suite must catch all 22
 make smoke       # clean-room install of the built package, then exercise it
 make doctor      # live: key, model, login, and tool drift against the real server
 make eval        # live, read-only: real model + real platform on adversarial prompts

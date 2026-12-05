@@ -51,8 +51,10 @@ These are useful because they describe the problem we also have:
 - **True totals.** We show item prices only. Fees, coupons and the final total are not shown until
   we verify what each platform's cart tools return. Comparify and Axe claim this; we have not
   verified their claims.
-- **Cross-platform matching.** Not built. Today a search returns what each platform returns,
-  so unrelated products can appear (a dairy whitener ranked above milk in a live Instamart test).
+- **Cross-platform matching.** Built conservatively (`cartguard compare`): it pairs offers only
+  when pack, name words, brand and MRP agree, so it misses pairs the others may show. A live test
+  found that looser matching produced a false saving. Next: let a model suggest pairs that the code
+  verifies and the user confirms.
 - **UI.** There is none yet beyond the CLI and ADK Web.
 
 ## Rules to avoid drifting
