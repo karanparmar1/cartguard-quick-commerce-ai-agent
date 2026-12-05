@@ -28,9 +28,10 @@ SWIGGY_INSTAMART = ProviderSpec(
     status="experimental",
     docs_url="https://mcp.swiggy.com/builders/docs/reference/instamart/",
     verification=(
-        "Built from Swiggy's official reference (16 tools, classification copied from their "
-        "'Behaviour' field). Endpoint reachable (401 unauthenticated, as expected). NOT yet "
-        "tested with a real login; run `cartguard doctor --mcp` after signing in."
+        "Classified from Swiggy's official reference (16 documented tools) plus 1 tool found "
+        "live on 2026-12-05 (add_gift_pack_to_cart, blocked). Verified live with a real login, "
+        "READ-ONLY: addresses, search and cart view. NOT yet verified: cart writes and the bill "
+        "of a non-empty cart, so the agent's cart editing stays experimental."
     ),
     mcp_url="https://mcp.swiggy.com/im",
     allowed_hosts=("mcp.swiggy.com",),
@@ -56,6 +57,9 @@ SWIGGY_INSTAMART = ProviderSpec(
             "track_order",
             "get_delivery_status",
             "report_error",
+            # Found on the live server 2026-12-05 (not in Swiggy's docs). The server chooses the
+            # items, which a shopper cannot review first; not needed for comparison.
+            "add_gift_pack_to_cart",
         }
     ),
     preconditions={"update_cart": ("get_cart",)},

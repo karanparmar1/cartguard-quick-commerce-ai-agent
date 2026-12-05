@@ -148,8 +148,8 @@ def test_instamart_replace_cart_semantics_are_guarded_and_explained():
     assert "get_cart first" in spec.playbook
 
 
-def test_instamart_tool_catalogue_matches_swiggy_docs():
-    """All 16 documented Instamart tools are classified: nothing is left undecided."""
+def test_instamart_tool_catalogue_matches_the_live_server():
+    """All 17 tools seen live (16 documented + 1 found on 2026-12-05) are classified."""
     documented = {
         "create_address",
         "delete_address",
@@ -167,8 +167,15 @@ def test_instamart_tool_catalogue_matches_swiggy_docs():
         "get_orders",
         "track_order",
         "report_error",
+        "add_gift_pack_to_cart",  # undocumented; found live and blocked
     }
     assert get_provider("swiggy_instamart").classified_tools == documented
+
+
+def test_unreviewed_instamart_gift_tool_is_blocked_not_allowlisted():
+    spec = get_provider("swiggy_instamart")
+    assert "add_gift_pack_to_cart" in spec.forbidden_tools
+    assert "add_gift_pack_to_cart" not in spec.safe_tools
 
 
 def test_zepto_catalogue_matches_live_server_check():
