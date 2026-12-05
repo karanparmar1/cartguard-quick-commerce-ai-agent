@@ -1,0 +1,222 @@
+"""``cartguard`` command line: init, doctor, config, models, providers, use."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import os
+import sys
+from pathlib import Path
+
+from . import __version__
+from .config import (
+    CONFIG_FILENAME,
+    PROJECT_ROOT,
+    ConfigError,
+    find_config_file,
+    read_dotenv,
+    resolve,
+)
+from .diagnostics import FAIL, OK, check_model, list_models, mask, run_doctor
+from .providers import (
+    ProviderUnavailableError,
+    UnknownProviderError,
+    get_provider,
+    list_providers,
+)
+from .tomledit import update_config_file
+
+ENV_PATH = Path(".env")
+ICONS = {OK: "✓", "warn": "!", FAIL: "✗"}
+
+
+def _config_path() -> Path:
+    return find_config_file() or PROJECT_ROOT / CONFIG_FILENAME
+
+
+def cmd_config(_: argparse.Namespace) -> int:
+    """Print effective settings and where each value comes from."""
+    read_dotenv()
+    try:
+        settings, sources = resolve()
+    except ConfigError as exc:
+        print(f"✗ {exc}")
+        return 1
+    width = max(len(k) for k in sources)
+    for attr, source in sources.items():
+        value = getattr(settings, attr) or "(provider default)"
+        print(f"{attr:<{width}}  {value!s:<40}  ({source})")
+    key = os.environ.get("GOOGLE_API_KEY", "")
+    print(f"{'GOOGLE_API_KEY':<{width}}  {mask(key) if key else 'NOT SET':<40}  (env / .env)")
+    return 0
+
+
+def cmd_providers(_: argparse.Namespace) -> int:
+    """List supported quick-commerce platforms and their status."""
+    read_dotenv()
+    try:
+        active = resolve()[0].provider
+    except ConfigError:
+        active = ""
+    for p in list_providers():
+        marker = "→" if p.id == active else " "
+        tools = (
+            f"{len(p.safe_tools)} allowed / {len(p.forbidden_tools)} forbidden"
+            if p.is_runnable
+            else "-"
+        )
+        print(f"{marker} {p.id:<18} {p.status:<13} {tools}")
+        note = p.unsupported_reason if p.status == "planned" else p.verification
+        if p.status != "supported":
+            print(f"    {note}")
+    print("\nSwitch with: cartguard use provider <id>")
+    return 0
+
+
+def cmd_models(_: argparse.Namespace) -> int:
+    """List Gemini models available to your key."""
+    read_dotenv()
+    key = os.environ.get("GOOGLE_API_KEY", "")
+    if not key:
+        print("✗ GOOGLE_API_KEY is not set. Run `cartguard init`.")
+        return 1
+    try:
+        settings, _ = resolve()
+        names = list_models(key)
+    except Exception as exc:
+        print(f"✗ {type(exc).__name__}: {exc}")
+        return 1
+    for name in names:
+        print(("→ " if name == settings.model else "  ") + name)
+    print(f"\n{len(names)} listed. Listed does not guarantee usable; run `cartguard doctor`.")
+    print("Switch with: cartguard use model <name>   (other vendors: openai/gpt-4o via LiteLLM)")
+    return 0
+
+
+def cmd_use(args: argparse.Namespace) -> int:
+    """Switch provider or model in cartguard.toml (verified first, comments preserved)."""
+    read_dotenv()
+    path = _config_path()
+    if args.what == "provider":
+        try:
+            spec = get_provider(args.value)
+        except (UnknownProviderError, ProviderUnavailableError) as exc:
+            print(f"✗ {exc}")
+            return 1
+        update_config_file(path, "agent", "provider", spec.id)
+        print(f"✓ Provider set to {spec.display_name} ({spec.id}) in {path.name}")
+        if spec.status == "experimental":
+            print(f"! EXPERIMENTAL: {spec.verification}")
+        print(
+            "  Next: cartguard doctor --mcp   (signs you in on first run), then restart `adk web`."
+        )
+        env_name, current = "CARTGUARD_PROVIDER", spec.id
+    else:
+        if not args.no_verify:
+            key = os.environ.get("GOOGLE_API_KEY", "")
+            probe_settings = resolve({"CARTGUARD_MODEL": args.value})[0]
+            result = check_model(probe_settings, key) if key else None
+            if result is not None:
+                print(f"{ICONS[result.status]} {result.name}: {result.detail}")
+                if result.status == FAIL:
+                    print("Not saved. Use --no-verify to save anyway.")
+                    return 1
+        try:
+            update_config_file(path, "model", "name", args.value)
+        except ConfigError as exc:
+            print(f"✗ {exc}")
+            return 1
+        print(f"✓ Model set to {args.value} in {path.name}. Restart `adk web` to apply.")
+        env_name, current = "CARTGUARD_MODEL", args.value
+    if os.environ.get(env_name) not in (None, "", current):
+        print(f"! {env_name} is set in your environment and overrides {path.name}.")
+    return 0
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    """Check Python, Node, config, provider, API key, model and (optionally) the MCP server."""
+    read_dotenv()
+    env = dict(os.environ)
+    if args.provider:
+        env["CARTGUARD_PROVIDER"] = args.provider
+    checks = run_doctor(env, offline=args.offline, mcp=args.mcp)
+    for c in checks:
+        print(f"{ICONS[c.status]} {c.name}: {c.detail}")
+    failed = [c for c in checks if c.status == FAIL]
+    print()
+    if failed:
+        print(f"{len(failed)} problem(s) found. Fix the ✗ lines and re-run `cartguard doctor`.")
+        return 1
+    print("All good. Start the agent with:  adk web .   (then pick 'cartguard')")
+    return 0
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    """Create .env with your Gemini API key (hidden input), verified before saving."""
+    if ENV_PATH.exists() and not args.force:
+        print(f"✓ {ENV_PATH} already exists (use --force to overwrite).")
+        return 0
+    key = args.key or os.environ.get("GOOGLE_API_KEY", "")
+    if not key:
+        if not sys.stdin.isatty():
+            print("✗ No key given. Pass --key or set GOOGLE_API_KEY, or run in a terminal.")
+            return 1
+        print("Get a free key at https://aistudio.google.com/app/apikey")
+        key = getpass.getpass("Paste your Gemini API key (hidden): ").strip()
+    if not key:
+        print("✗ Empty key; nothing written.")
+        return 1
+    if not args.no_verify:
+        settings, _ = resolve()
+        result = check_model(settings, key)
+        print(f"{ICONS[result.status]} {result.name}: {result.detail}")
+        if result.status == FAIL:
+            print("Key not saved. Fix the problem above, or use --no-verify to save anyway.")
+            return 1
+    ENV_PATH.write_text(f"GOOGLE_API_KEY={key}\n", encoding="utf-8")
+    ENV_PATH.chmod(0o600)
+    print(f"✓ Wrote {ENV_PATH} (permissions 600). It is git-ignored.")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="cartguard", description="CartGuard setup helper")
+    p.add_argument("--version", action="version", version=f"cartguard {__version__}")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    s = sub.add_parser("init", help="create .env with your API key")
+    s.add_argument("--key", help="API key (otherwise prompted, hidden)")
+    s.add_argument("--force", action="store_true", help="overwrite an existing .env")
+    s.add_argument("--no-verify", action="store_true", help="skip the live key check")
+    s.set_defaults(func=cmd_init)
+
+    s = sub.add_parser("config", help="show effective settings and their sources")
+    s.set_defaults(func=cmd_config)
+
+    s = sub.add_parser("providers", help="list quick-commerce platforms and their status")
+    s.set_defaults(func=cmd_providers)
+
+    s = sub.add_parser("models", help="list Gemini models your key can use")
+    s.set_defaults(func=cmd_models)
+
+    s = sub.add_parser("use", help="switch provider or model in cartguard.toml")
+    s.add_argument("what", choices=["provider", "model"])
+    s.add_argument("value", help="provider id (see `cartguard providers`) or model name")
+    s.add_argument("--no-verify", action="store_true", help="(model) skip the live check")
+    s.set_defaults(func=cmd_use)
+
+    s = sub.add_parser("doctor", help="verify the setup end to end")
+    s.add_argument("--offline", action="store_true", help="skip network checks")
+    s.add_argument("--mcp", action="store_true", help="also check the live MCP tool list for drift")
+    s.add_argument("--provider", help="check this provider instead of the configured one")
+    s.set_defaults(func=cmd_doctor)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
