@@ -23,6 +23,21 @@ from .prompts import build_instruction
 from .providers import ProviderSpec, get_provider
 
 
+def build_connection_params(settings: Settings, spec: ProviderSpec) -> StdioConnectionParams:
+    """The pinned ``mcp-remote`` bridge to the provider's official, host-checked URL."""
+    return StdioConnectionParams(
+        server_params=StdioServerParameters(
+            command="npx",
+            args=[
+                "-y",
+                f"mcp-remote@{settings.mcp_remote_version}",
+                resolve_mcp_url(settings, spec),
+            ],
+        ),
+        timeout=settings.mcp_timeout_s,
+    )
+
+
 def build_toolset(
     settings: Settings,
     spec: ProviderSpec,
@@ -34,17 +49,7 @@ def build_toolset(
     the pinned ``mcp-remote`` bridge to the provider's official URL.
     """
     if connection_params is None:
-        connection_params = StdioConnectionParams(
-            server_params=StdioServerParameters(
-                command="npx",
-                args=[
-                    "-y",
-                    f"mcp-remote@{settings.mcp_remote_version}",
-                    resolve_mcp_url(settings, spec),
-                ],
-            ),
-            timeout=settings.mcp_timeout_s,
-        )
+        connection_params = build_connection_params(settings, spec)
     return McpToolset(
         connection_params=connection_params,
         tool_filter=list(spec.safe_tools),  # hard allowlist - strongest guardrail
