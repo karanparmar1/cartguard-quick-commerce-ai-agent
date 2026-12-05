@@ -95,6 +95,17 @@ def parse_pack(text: str) -> PackSize | None:
     return None
 
 
+_MULTIPLIER_TEXT = re.compile(rf"(?:{_NUM}\s*[x×]\s*|\s*[x×]\s*{_NUM}\b)", re.IGNORECASE)
+_PACK_COUNT_TEXT = re.compile(rf"(?:pack\s+of\s+{_NUM}\b|{_NUM}\s*packs?\b)", re.IGNORECASE)
+
+
+def strip_pack_text(text: str) -> str:
+    """Remove sizes and multipliers ("500 ml", "x 2", "pack of 6") so only the name is left."""
+    without = _MEASURE.sub(" ", text)
+    without = _PACK_COUNT_TEXT.sub(" ", without)
+    return _MULTIPLIER_TEXT.sub(" ", without)
+
+
 def _multiplier(text: str, match: re.Match[str]) -> Decimal | None:
     """``450 ml x 2`` or ``2 x 450 ml`` -> 2. No multiplier -> 1. Both sides -> ambiguous."""
     after = _TIMES_AFTER.match(text[match.end() :])
