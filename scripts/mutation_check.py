@@ -97,6 +97,24 @@ MUTANTS: list[tuple[str, str, str, str]] = [
         "if not all(type(v) is int for v in (price, mrp, stock)):",
         "if False:",
     ),
+    (
+        "Instamart rupees no longer converted to paise (100x price error)",
+        "cartguard/compare/instamart.py",
+        "paise = Decimal(str(value)) * 100",
+        "paise = Decimal(str(value)) * 1",
+    ),
+    (
+        "Instamart default address used even when the platform needs clarification",
+        "cartguard/compare/instamart.py",
+        'and resolution.get("needsUserClarification") is False',
+        "and True",
+    ),
+    (
+        "Instamart treats items as in stock regardless of the platform's flags",
+        "cartguard/compare/instamart.py",
+        "in_stock=all(flag is True for flag in flags),",
+        "in_stock=True,",
+    ),
 ]
 
 
