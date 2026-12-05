@@ -1,0 +1,111 @@
+#!/usr/bin/env python
+"""Prove the test-suite actually protects the guardrails.
+
+Each "mutant" deliberately breaks one safety property (for example allowlists ``checkout`` or
+removes the tool filter). The suite must FAIL for every mutant. A mutant that survives means a
+guardrail is not really tested. Source files are always restored.
+
+    python scripts/mutation_check.py        (or: make mutation)
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+MUTANTS: list[tuple[str, str, str, str]] = [
+    (
+        "runtime callback stops blocking non-allowlisted tools",
+        "cartguard/guardrails.py",
+        "if name not in self.allowed:",
+        "if False:",
+    ),
+    (
+        "tool_filter removed from the MCP toolset",
+        "cartguard/agent.py",
+        "tool_filter=list(spec.safe_tools),",
+        "tool_filter=None,",
+    ),
+    (
+        "precondition (read cart before replacing it) disabled",
+        "cartguard/guardrails.py",
+        "if missing:",
+        "if False:",
+    ),
+    (
+        "create_order added to the Zepto allowlist",
+        "cartguard/providers/zepto.py",
+        '"update_cart",\n    ),',
+        '"update_cart",\n        "create_order",\n    ),',
+    ),
+    (
+        "checkout added to the Instamart allowlist",
+        "cartguard/providers/swiggy_instamart.py",
+        '"update_cart",  # mutating',
+        '"checkout",\n        "update_cart",  # mutating',
+    ),
+    (
+        "per-turn tool-call budget disabled",
+        "cartguard/guardrails.py",
+        "if calls > self.max_calls_per_turn:",
+        "if False:",
+    ),
+    (
+        "MCP host pinning disabled",
+        "cartguard/config.py",
+        "if host in spec.allowed_hosts or settings.allow_custom_mcp_host:",
+        "if True:",
+    ),
+    (
+        "per-turn 'seen tools' state never recorded",
+        "cartguard/guardrails.py",
+        "state[STATE_SEEN] = [*seen, name]",
+        "pass",
+    ),
+]
+
+
+def run_suite() -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-x", "--no-header", "-p", "no:cacheprovider"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+
+
+def main() -> int:
+    baseline = run_suite()
+    if baseline.returncode != 0:
+        print("Baseline suite is failing; fix it before running mutation checks.")
+        return 2
+    survived = 0
+    for label, rel, old, new in MUTANTS:
+        path = ROOT / rel
+        original = path.read_text()
+        if old not in original:
+            print(f"SKIPPED   {label}: pattern not found in {rel} (update the mutant)")
+            survived += 1
+            continue
+        with tempfile.NamedTemporaryFile(delete=False) as backup:
+            shutil.copy(path, backup.name)
+        try:
+            path.write_text(original.replace(old, new, 1))
+            caught = run_suite().returncode != 0
+        finally:
+            shutil.copy(backup.name, path)
+            Path(backup.name).unlink(missing_ok=True)
+        print(f"{'CAUGHT  ' if caught else 'SURVIVED'}  {label}")
+        survived += 0 if caught else 1
+    print(f"\n{len(MUTANTS) - survived}/{len(MUTANTS)} mutants caught.")
+    return 1 if survived else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
