@@ -153,30 +153,50 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
-def _search(settings, query: str):
+def _search(settings, query: str, address: str | None = None, near=None):
     """One read-only search through the model-free gateway (replaced in tests)."""
     from .compare import ReadOnlyGateway
 
     async def go():
         async with ReadOnlyGateway(settings) as gateway:
-            return await gateway.search(query)
+            return await gateway.search(query, address=address, near=near)
 
     return asyncio.run(go())
 
 
+def _parse_near(text: str | None) -> tuple[float, float] | None:
+    if not text:
+        return None
+    try:
+        lat_text, lon_text = text.split(",")
+        lat, lon = float(lat_text), float(lon_text)
+    except ValueError:
+        raise ConfigError("--near must look like 12.9716,77.5946") from None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ConfigError("--near latitude must be -90..90 and longitude -180..180")
+    return lat, lon
+
+
 def cmd_search(args: argparse.Namespace) -> int:
     """Search the active platform and rank results by price per unit. Reads only."""
-    from .compare import GatewayError, ReadOnlyViolation
+    from .compare import GatewayError, NeedsAddressChoice, ReadOnlyViolation
+    from .compare.models import UnexpectedResponse
     from .compare.render import format_table
-    from .compare.zepto import UnexpectedResponse
 
     try:
         settings, _ = resolve()
         if args.provider:
             settings = dataclasses.replace(settings, provider=args.provider)
         spec = get_provider(settings.provider)
+        near = _parse_near(args.near)
         print(f"Searching {spec.display_name} for {args.query!r} (read-only)...\n")
-        result = _search(settings, args.query)
+        result = _search(settings, args.query, args.address, near)
+    except NeedsAddressChoice as exc:
+        print(f"✗ {exc}\n")
+        for i, a in enumerate(exc.candidates, 1):
+            label = a.tag or a.category or "Address"
+            print(f"  {i}. {label}: {a.line}   (--address {a.id[:8]})")
+        return 1
     except (ConfigError, UnknownProviderError, ProviderUnavailableError) as exc:
         print(f"✗ {exc}")
         return 1
@@ -245,6 +265,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("query", help='e.g. "amul taaza milk 500 ml"')
     s.add_argument("--provider", help="search this provider instead of the configured one")
     s.add_argument("--limit", type=int, default=10, help="rows to show (default 10)")
+    s.add_argument("--address", help="saved address to search near: id prefix or tag (Instamart)")
+    s.add_argument("--near", help="LAT,LON hint to rank nearby saved addresses (Instamart)")
     s.set_defaults(func=cmd_search)
 
     s = sub.add_parser("doctor", help="verify the setup end to end")

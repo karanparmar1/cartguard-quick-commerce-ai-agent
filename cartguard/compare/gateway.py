@@ -16,12 +16,23 @@ from google.adk.tools.mcp_tool import McpToolset
 from ..agent import build_connection_params
 from ..config import Settings
 from ..providers import ProviderSpec, get_provider
-from . import zepto
+from . import instamart, zepto
+from .instamart import AddressBook, SavedAddress
 from .models import SearchResult
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_CALLS = 50
+
+
+class _HeadlessContext:
+    """Stands in for ADK's ToolContext. Some platform tools (Instamart) carry a UI widget, and ADK
+    calls ``render_ui_widget`` after the call succeeds; there is no UI here, so it is ignored."""
+
+    function_call_id = "cartguard-gateway"
+
+    def render_ui_widget(self, widget: object) -> None:
+        return None
 
 
 class ReadOnlyViolation(PermissionError):
@@ -34,6 +45,14 @@ class GatewayError(RuntimeError):
 
 class AdapterUnavailable(GatewayError):
     """No verified response parser for this provider yet (never guessed)."""
+
+
+class NeedsAddressChoice(GatewayError):
+    """Several saved addresses and no safe default. The user must choose; we never guess."""
+
+    def __init__(self, candidates: tuple[SavedAddress, ...], reason: str) -> None:
+        super().__init__(reason)
+        self.candidates = candidates
 
 
 # Verified response parsers. A provider is added only after its real responses were inspected.
@@ -85,12 +104,33 @@ class ReadOnlyGateway:
         if handle is None:
             raise GatewayError(f"'{tool}' is not offered by the {self.spec.display_name} server")
         logger.info("gateway call name=%s", tool)
-        result = await handle.run_async(args=args or {}, tool_context=None)
+        result = await handle.run_async(args=args or {}, tool_context=_HeadlessContext())
         if not isinstance(result, dict):
             raise GatewayError(f"unexpected result type from '{tool}'")
         return result
 
-    async def search(self, query: str) -> SearchResult:
+    async def addresses(self, near: tuple[float, float] | None = None) -> AddressBook:
+        """Saved addresses (Instamart). ``near`` is a latitude/longitude hint for ranking."""
+        if self.spec.id != instamart.PROVIDER:
+            raise AdapterUnavailable(
+                f"{self.spec.display_name} keeps your delivery location on its server, so there "
+                "is no address to choose here."
+            )
+        result = await self.call(instamart.ADDRESS_TOOL, instamart.address_args(near))
+        return instamart.parse_addresses(result)
+
+    async def search(
+        self,
+        query: str,
+        address: str | None = None,
+        near: tuple[float, float] | None = None,
+    ) -> SearchResult:
+        """Search the platform. Where an address is required it is chosen safely or asked for."""
+        if self.spec.id == instamart.PROVIDER:
+            book = await self.addresses(near)
+            chosen = self._choose_address(book, address)
+            result = await self.call(instamart.SEARCH_TOOL, instamart.search_args(query, chosen.id))
+            return instamart.parse_search(result)
         adapter = _SEARCH_ADAPTERS.get(self.spec.id)
         if adapter is None:
             raise AdapterUnavailable(
@@ -98,5 +138,29 @@ class ReadOnlyGateway:
                 "only after a real login test (see docs/ROADMAP.md, phase 1)."
             )
         tool, build_args, parse = adapter
-        result = await self.call(tool, build_args(query))
-        return parse(result)
+        return parse(await self.call(tool, build_args(query)))
+
+    @staticmethod
+    def _choose_address(book: AddressBook, wanted: str | None) -> SavedAddress:
+        if not book.addresses:
+            raise GatewayError("no saved addresses found; add one in the Swiggy app first")
+        if wanted:
+            needle = wanted.strip().lower()
+            exact = [a for a in book.addresses if a.id.lower() == needle]
+            by_prefix = [
+                a for a in book.addresses if len(needle) >= 4 and a.id.lower().startswith(needle)
+            ]
+            by_tag = [a for a in book.addresses if a.tag.lower() == needle]
+            for matches in (exact, by_prefix, by_tag):
+                if len(matches) == 1:
+                    return matches[0]
+            raise NeedsAddressChoice(
+                book.addresses, f"'{wanted}' does not match exactly one saved address"
+            )
+        if book.default_id:
+            return next(a for a in book.addresses if a.id == book.default_id)
+        if len(book.addresses) == 1 and not book.has_more:
+            return book.addresses[0]
+        raise NeedsAddressChoice(
+            book.addresses, "choose which saved address to search near (--address)"
+        )

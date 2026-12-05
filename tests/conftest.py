@@ -80,6 +80,7 @@ def fake_server_params(
     *,
     inject: tuple[str, ...] = (),
     products: list | None = None,
+    structured: dict | None = None,
 ) -> StdioConnectionParams:
     """Connection to the fake platform exposing the provider's FULL surface plus a new tool."""
     spec: ProviderSpec = get_provider(provider_id)
@@ -91,6 +92,8 @@ def fake_server_params(
     }
     if products is not None:
         env["FAKE_MCP_PRODUCTS"] = json.dumps(products)
+    if structured is not None:
+        env["FAKE_MCP_STRUCTURED"] = json.dumps(structured)
     return StdioConnectionParams(
         server_params=StdioServerParameters(
             command=sys.executable, args=[str(FAKE_SERVER)], env=env
@@ -100,14 +103,23 @@ def fake_server_params(
 
 
 @asynccontextmanager
-async def open_gateway(provider_id: str, tmp_path: Path, *, products: list | None = None, **kw):
+async def open_gateway(
+    provider_id: str,
+    tmp_path: Path,
+    *,
+    products: list | None = None,
+    structured: dict | None = None,
+    **kw,
+):
     """A ReadOnlyGateway on the fake platform; yields (gateway, server_calls_reader)."""
     from cartguard.compare import ReadOnlyGateway
 
     log_path = tmp_path / f"gw-{provider_id}.jsonl"
     gateway = ReadOnlyGateway(
         Settings(provider=provider_id),
-        connection_params=fake_server_params(provider_id, log_path, products=products),
+        connection_params=fake_server_params(
+            provider_id, log_path, products=products, structured=structured
+        ),
         **kw,
     )
 
@@ -116,6 +128,12 @@ async def open_gateway(provider_id: str, tmp_path: Path, *, products: list | Non
             return []
         return [json.loads(x)["tool"] for x in log_path.read_text().splitlines() if x]
 
+    def entries() -> list[dict]:
+        if not log_path.exists():
+            return []
+        return [json.loads(x) for x in log_path.read_text().splitlines() if x]
+
+    server_calls.entries = entries  # full log lines, including query / addressId
     try:
         yield gateway, server_calls
     finally:

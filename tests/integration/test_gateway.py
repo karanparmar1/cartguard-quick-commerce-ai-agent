@@ -8,7 +8,12 @@ import asyncio
 import pytest
 from conftest import EXTRA_UNREVIEWED_TOOL, open_gateway
 
-from cartguard.compare import AdapterUnavailable, GatewayError, ReadOnlyViolation
+from cartguard.compare import (
+    AdapterUnavailable,
+    GatewayError,
+    NeedsAddressChoice,
+    ReadOnlyViolation,
+)
 from cartguard.config import Settings
 from cartguard.providers import ProviderUnavailableError, get_provider
 
@@ -105,12 +110,155 @@ def test_call_budget_stops_runaway_use(tmp_path):
     run(scenario())
 
 
-def test_instamart_search_refuses_until_its_response_format_is_verified(tmp_path):
+def test_zepto_has_no_address_to_choose(tmp_path):
     async def scenario():
-        async with open_gateway("swiggy_instamart", tmp_path) as (gateway, server_calls):
-            with pytest.raises(AdapterUnavailable, match="not verified"):
+        async with open_gateway("zepto", tmp_path) as (gateway, server_calls):
+            with pytest.raises(AdapterUnavailable, match="delivery location"):
+                await gateway.addresses()
+            assert server_calls() == []
+
+    run(scenario())
+
+
+IM_PRODUCTS = {
+    "products": [
+        {
+            "displayName": "Amul Taaza Milk 1 Ltr",
+            "brand": "Amul",
+            "inStock": True,
+            "isAvail": True,
+            "isPromoted": False,
+            "variations": [
+                {
+                    "spinId": "spin-1",
+                    "skuId": "sku-1",
+                    "quantityDescription": "1 ltr",
+                    "displayName": "Amul Taaza Milk 1 Ltr",
+                    "price": {"mrp": 59, "offerPrice": 58, "unitLevelPrice": "5.8/100 ml"},
+                    "isInStockAndAvailable": True,
+                    "variantInStock": True,
+                    "maxQuantity": 6,
+                    "sla": {"value": "7", "unit": "MINS"},
+                }
+            ],
+        }
+    ]
+}
+
+
+def im_addresses(*tags, default=None, clarify=False):
+    return {
+        "addresses": [
+            {
+                "id": f"id-{tag.lower()}-0000",
+                "addressLine": f"{tag} street",
+                "phoneNumber": "9876543210",
+                "addressCategory": "HOME",
+                "addressTag": tag,
+            }
+            for tag in tags
+        ],
+        "pagination": {"hasMore": False},
+        "resolution": {"defaultAddressId": default, "needsUserClarification": clarify},
+    }
+
+
+def im_structured(addresses):
+    return {"get_addresses": addresses, "search_products": IM_PRODUCTS}
+
+
+def test_instamart_search_uses_the_default_address_when_the_platform_is_sure(tmp_path):
+    book = im_addresses("Home", "Work", default="id-work-0000")
+
+    async def scenario():
+        async with open_gateway("swiggy_instamart", tmp_path, structured=im_structured(book)) as (
+            gateway,
+            server_calls,
+        ):
+            result = await gateway.search("milk")
+            assert server_calls() == ["get_addresses", "search_products"]
+            sent = server_calls.entries()[1]
+            assert sent["addressId"] == "id-work-0000" and sent["query"] == "milk"
+            (offer,) = result.offers
+            assert offer.price_paise == 5800 and offer.unit_price_agrees is True
+
+    run(scenario())
+
+
+def test_instamart_never_guesses_between_addresses(tmp_path):
+    book = im_addresses("Home", "Work", default="id-home-0000", clarify=True)
+
+    async def scenario():
+        async with open_gateway("swiggy_instamart", tmp_path, structured=im_structured(book)) as (
+            gateway,
+            server_calls,
+        ):
+            with pytest.raises(NeedsAddressChoice) as exc:
                 await gateway.search("milk")
-            assert server_calls() == []  # it did not even try to guess
+            assert [a.tag for a in exc.value.candidates] == ["Home", "Work"]
+            assert "9876543210" not in repr(exc.value.candidates)  # phone never leaves the parser
+            assert server_calls() == ["get_addresses"]  # it did not search anywhere
+
+    run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("wanted", "expected"),
+    [("work", "id-work-0000"), ("id-home", "id-home-0000"), ("ID-HOME-0000", "id-home-0000")],
+)
+def test_instamart_address_can_be_chosen_by_tag_or_id_prefix(tmp_path, wanted, expected):
+    book = im_addresses("Home", "Work", clarify=True)
+
+    async def scenario():
+        async with open_gateway("swiggy_instamart", tmp_path, structured=im_structured(book)) as (
+            gateway,
+            server_calls,
+        ):
+            await gateway.search("milk", address=wanted)
+            assert server_calls.entries()[1]["addressId"] == expected
+
+    run(scenario())
+
+
+@pytest.mark.parametrize("wanted", ["Other", "id", "id-"])
+def test_an_unmatched_or_ambiguous_address_choice_asks_again(tmp_path, wanted):
+    book = im_addresses("Home", "Work", clarify=True)
+
+    async def scenario():
+        async with open_gateway("swiggy_instamart", tmp_path, structured=im_structured(book)) as (
+            gateway,
+            server_calls,
+        ):
+            with pytest.raises(NeedsAddressChoice, match="exactly one"):
+                await gateway.search("milk", address=wanted)
+            assert "search_products" not in server_calls()
+
+    run(scenario())
+
+
+def test_instamart_with_a_single_address_uses_it_and_passes_location_hints(tmp_path):
+    book = im_addresses("Home", clarify=True)
+
+    async def scenario():
+        async with open_gateway("swiggy_instamart", tmp_path, structured=im_structured(book)) as (
+            gateway,
+            server_calls,
+        ):
+            await gateway.search("milk", near=(12.97, 77.59))
+            first, second = server_calls.entries()
+            assert (first["latitude"], first["longitude"]) == (12.97, 77.59)
+            assert second["addressId"] == "id-home-0000"
+
+    run(scenario())
+
+
+def test_instamart_with_no_saved_addresses_says_so(tmp_path):
+    async def scenario():
+        async with open_gateway(
+            "swiggy_instamart", tmp_path, structured=im_structured(im_addresses())
+        ) as (gateway, _):
+            with pytest.raises(GatewayError, match="no saved addresses"):
+                await gateway.search("milk")
 
     run(scenario())
 
@@ -121,3 +269,22 @@ def test_planned_providers_cannot_open_a_gateway(pid):
 
     with pytest.raises(ProviderUnavailableError):
         ReadOnlyGateway(Settings(provider=pid))
+
+
+def test_tools_with_ui_widgets_work_headless(tmp_path):
+    """Regression: Instamart tools make ADK call tool_context.render_ui_widget; None crashed it."""
+    seen = {}
+
+    class WidgetTool:
+        async def run_async(self, *, args, tool_context):
+            tool_context.render_ui_widget(object())  # what ADK does for widget-enabled tools
+            seen["context"] = tool_context
+            return {"content": [], "isError": False}
+
+    async def scenario():
+        async with open_gateway("swiggy_instamart", tmp_path) as (gateway, _):
+            gateway._tools = {"get_cart": WidgetTool()}
+            assert (await gateway.call("get_cart"))["isError"] is False
+            assert seen["context"].function_call_id
+
+    run(scenario())

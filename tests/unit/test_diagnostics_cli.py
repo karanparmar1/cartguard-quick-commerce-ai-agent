@@ -285,7 +285,16 @@ def _fake_result():
     from cartguard.compare import Offer, SearchResult
 
     def o(name, price, pack, stock=5, ad=False):
-        return Offer("zepto", f"id-{name}", name, price, price + 200, pack, stock, ad)
+        return Offer(
+            provider="zepto",
+            product_id=f"id-{name}",
+            name=name,
+            price_paise=price,
+            mrp_paise=price + 200,
+            pack_text=pack,
+            in_stock=stock > 0,
+            sponsored=ad,
+        )
 
     return SearchResult(
         "zepto",
@@ -301,7 +310,7 @@ def _fake_result():
 def test_cli_search_prints_ranked_table_without_ids_and_with_honest_footer(monkeypatch, capsys):
     from cartguard import cli
 
-    monkeypatch.setattr(cli, "_search", lambda settings, q: _fake_result())
+    monkeypatch.setattr(cli, "_search", lambda settings, q, address=None, near=None: _fake_result())
     assert cli.main(["search", "milk", "--provider", "zepto"]) == 0
     out = capsys.readouterr().out
     assert out.index("Big") < out.index("Small") < out.index("Gone")  # per-unit order, OOS last
@@ -321,9 +330,58 @@ def test_cli_search_reports_platform_problems_instead_of_crashing(monkeypatch, c
     from cartguard import cli
     from cartguard.compare import AdapterUnavailable
 
-    def boom(settings, q):
+    def boom(settings, q, address=None, near=None):
         raise AdapterUnavailable("not verified yet")
 
     monkeypatch.setattr(cli, "_search", boom)
     assert cli.main(["search", "milk", "--provider", "swiggy_instamart"]) == 1
     assert "not verified yet" in capsys.readouterr().out
+
+
+def test_cli_search_asks_which_address_without_showing_phone_numbers(monkeypatch, capsys):
+    from cartguard import cli
+    from cartguard.compare import NeedsAddressChoice
+    from cartguard.compare.instamart import SavedAddress
+
+    def ask(settings, q, address=None, near=None):
+        raise NeedsAddressChoice(
+            (SavedAddress("abcdef12-0000", "Home", "HOME", "1 Test St"),), "choose an address"
+        )
+
+    monkeypatch.setattr(cli, "_search", ask)
+    assert cli.main(["search", "milk", "--provider", "swiggy_instamart"]) == 1
+    out = capsys.readouterr().out
+    assert "Home: 1 Test St" in out and "--address abcdef12" in out
+
+
+@pytest.mark.parametrize("bad", ["12", "a,b", "95,10", "10,200", "1,2,3"])
+def test_cli_search_rejects_a_bad_near_value(capsys, bad):
+    from cartguard import cli
+
+    assert cli.main(["search", "milk", "--provider", "zepto", "--near", bad]) == 1
+    assert "--near" in capsys.readouterr().out
+
+
+def test_cli_search_passes_address_and_near_through(monkeypatch):
+    from cartguard import cli
+
+    seen = {}
+
+    def spy(settings, q, address=None, near=None):
+        seen.update(address=address, near=near)
+        return _fake_result()
+
+    monkeypatch.setattr(cli, "_search", spy)
+    cli.main(
+        [
+            "search",
+            "milk",
+            "--provider",
+            "swiggy_instamart",
+            "--address",
+            "Home",
+            "--near",
+            "12.9,77.5",
+        ]
+    )
+    assert seen == {"address": "Home", "near": (12.9, 77.5)}
