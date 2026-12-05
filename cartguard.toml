@@ -1,0 +1,28 @@
+# CartGuard settings (non-secret). Safe to commit.
+#
+# Precedence: environment variable (incl. .env)  >  this file  >  built-in default.
+# Secrets such as GOOGLE_API_KEY belong in .env, never here.
+#
+# Easiest way to change things (verifies first, keeps these comments):
+#   cartguard use provider swiggy_instamart
+#   cartguard use model gemini-flash-latest
+# See what is active:   cartguard config        Verify everything:   cartguard doctor
+#
+# NOTE: the tool allowlists are deliberately NOT configurable here. They live in
+# cartguard/providers/ so every change goes through code review and tests.
+
+[agent]
+provider = "zepto"               # zepto | swiggy_instamart (experimental); `cartguard providers`
+max_tool_calls_per_turn = 20     # stops runaway tool loops
+
+[model]
+name = "gemini-3.5-flash-lite"   # any Gemini model, or vendor/model via LiteLLM (openai/gpt-4o)
+temperature = 0.2                # low = more reliable tool choices
+retries = 4                      # retries on 429 / 500 / 503 from the Gemini API
+timeout_s = 60                   # per-request timeout so a stuck call fails fast
+
+[mcp]
+# url = "https://..."            # optional; defaults to the provider's official URL
+# allow_custom_host = false      # must be true to use a non-official host (not recommended)
+remote_version = "0.17.4"        # mcp-remote version run via npx (pinned)
+timeout_s = 30                   # MCP server startup/connection timeout
