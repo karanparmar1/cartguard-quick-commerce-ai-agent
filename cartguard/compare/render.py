@@ -1,0 +1,44 @@
+"""Plain-text table of ranked offers. Pure formatting; product ids are never shown."""
+
+from __future__ import annotations
+
+from .models import SearchResult, format_rupees
+from .ranking import rank_offers
+
+
+def format_table(result: SearchResult, limit: int = 10) -> str:
+    offers = rank_offers(result.offers)
+    if not offers:
+        return "No products found."
+    rows = [("#", "Product", "Pack", "Price", "Per unit", "Notes")]
+    for i, o in enumerate(offers[:limit], 1):
+        unit = o.unit_price_paise
+        per_unit = f"{format_rupees(round(unit))}/{o.unit_label}" if unit is not None else "-"
+        notes = []
+        if not o.in_stock:
+            notes.append("OUT OF STOCK")
+        if o.sponsored:
+            notes.append("sponsored")
+        if o.discount_paise:
+            notes.append(f"save {format_rupees(o.discount_paise)}")
+        rows.append(
+            (
+                str(i),
+                o.name,
+                o.pack_text or "-",
+                format_rupees(o.price_paise),
+                per_unit,
+                ", ".join(notes),
+            )
+        )
+    widths = [max(len(r[c]) for r in rows) for c in range(len(rows[0]))]
+    lines = [
+        "  ".join(cell.ljust(widths[c]) for c, cell in enumerate(row)).rstrip() for row in rows
+    ]
+    footer = []
+    if len(offers) > limit:
+        footer.append(f"({len(offers) - limit} more not shown)")
+    if result.skipped:
+        footer.append(f"{result.skipped} result(s) could not be read and were left out.")
+    footer.append("Item prices only. Fees and the final total are not included here.")
+    return "\n".join([*lines, "", *footer])
