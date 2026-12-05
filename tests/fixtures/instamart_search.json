@@ -1,0 +1,284 @@
+{
+ "query": "amul taaza milk",
+ "nextOffset": "1",
+ "products": [
+  {
+   "displayName": "Amul Taaza Milky Milk",
+   "brand": "Amul",
+   "inStock": true,
+   "isAvail": true,
+   "variations": [
+    {
+     "spinId": "D9PNFAT8MI",
+     "skuId": "M536OOTKND",
+     "quantityDescription": "500 ml x 4",
+     "displayName": "Amul Taaza Milky Milk",
+     "brandName": "Amul",
+     "price": {
+      "mrp": 120,
+      "offerPrice": 120,
+      "unitLevelPrice": "6/100 ml"
+     },
+     "isInStockAndAvailable": true,
+     "variantInStock": true,
+     "rating": {
+      "value": "4.4",
+      "count": "530.8k"
+     },
+     "sla": {
+      "value": "7",
+      "unit": "MINS"
+     },
+     "vegClassifier": "VEG_CLASSIFIER_INVALID",
+     "maxQuantity": 1,
+     "maxQuantityMessage": "Only 1 unit(s) of this item can be added per order."
+    },
+    {
+     "spinId": "SKS75T1GV1",
+     "skuId": "7PV6OQWJ6J",
+     "quantityDescription": "500 ml",
+     "displayName": "Amul Taaza Milky Milk",
+     "brandName": "Amul",
+     "price": {
+      "mrp": 30,
+      "offerPrice": 30,
+      "unitLevelPrice": "6/100 ml"
+     },
+     "isInStockAndAvailable": true,
+     "variantInStock": true,
+     "rating": {
+      "value": "4.4",
+      "count": "530.8k"
+     },
+     "sla": {
+      "value": "7",
+      "unit": "MINS"
+     },
+     "vegClassifier": "VEG_CLASSIFIER_INVALID",
+     "maxQuantity": 9,
+     "maxQuantityMessage": "That’s all we have in stock at the moment!"
+    }
+   ],
+   "productId": "JKFJW8ZUYW",
+   "parentProductId": "A084ZS3NR9",
+   "isPromoted": false
+  },
+  {
+   "displayName": "NOICE Homestyle Creamy Curd | Dahi (Traditionally Set Using Farm Milk)",
+   "brand": "NOICE",
+   "inStock": true,
+   "isAvail": true,
+   "variations": [
+    {
+     "spinId": "ELZ8OKUOGF",
+     "skuId": "O55VQLV0U8",
+     "quantityDescription": "350 g x 2",
+     "displayName": "NOICE Homestyle Creamy Curd | Dahi (Traditionally Set Using Farm Milk)",
+     "brandName": "NOICE",
+     "price": {
+      "mrp": 160,
+      "offerPrice": 98,
+      "unitLevelPrice": "14/100 g"
+     },
+     "isInStockAndAvailable": true,
+     "variantInStock": true,
+     "rating": {
+      "value": "4.3",
+      "count": "12.1k"
+     },
+     "sla": {
+      "value": "7",
+      "unit": "MINS"
+     },
+     "vegClassifier": "VEG_CLASSIFIER_INVALID",
+     "maxQuantity": 2,
+     "maxQuantityMessage": "That’s all we have in stock at the moment!"
+    },
+    {
+     "spinId": "Q0F9Q27U3M",
+     "skuId": "LQ78IITM6K",
+     "quantityDescription": "350 g",
+     "displayName": "NOICE Homestyle Creamy Curd | Dahi (Traditionally Set Using Farm Milk)",
+     "brandName": "NOICE",
+     "price": {
+      "mrp": 80,
+      "offerPrice": 49,
+      "unitLevelPrice": "14/100 g"
+     },
+     "isInStockAndAvailable": true,
+     "variantInStock": true,
+     "rating": {
+      "value": "4.3",
+      "count": "12.1k"
+     },
+     "sla": {
+      "value": "7",
+      "unit": "MINS"
+     },
+     "vegClassifier": "VEG_CLASSIFIER_INVALID",
+     "maxQuantity": 4,
+     "maxQuantityMessage": "That’s all we have in stock at the moment!"
+    }
+   ],
+   "productId": "3UUBPMDKR2",
+   "parentProductId": "7BTNDS7VAY",
+   "isPromoted": true,
+   "badges": [
+    {
+     "type": "BADGE_TYPE_AD",
+     "text": "Ad",
+     "backgroundColor": "rgba(2,6,12,0.05)"
+    }
+   ]
+  },
+  {
+   "displayName": "Amul Taaza Milk 1 Ltr",
+   "brand": "Amul",
+   "inStock": true,
+   "isAvail": true,
+   "variations": [
+    {
+     "spinId": "DAMJXM4RHC",
+     "skuId": "K4IQX34QAM",
+     "quantityDescription": "1 ltr",
+     "displayName": "Amul Taaza Milk 1 Ltr",
+     "brandName": "Amul",
+     "price": {
+      "mrp": 59,
+      "offerPrice": 58,
+      "unitLevelPrice": "5.8/100 ml"
+     },
+     "isInStockAndAvailable": true,
+     "variantInStock": true,
+     "rating": {
+      "value": "4.5",
+      "count": "126k"
+     },
+     "sla": {
+      "value": "7",
+      "unit": "MINS"
+     },
+     "vegClassifier": "VEG_CLASSIFIER_INVALID",
+     "maxQuantity": 6,
+     "maxQuantityMessage": "Only 6 unit(s) of this item can be added per order."
+    }
+   ],
+   "productId": "XAMTSXBXKY",
+   "parentProductId": "6STZA5U448",
+   "isPromoted": false
+  },
+  {
+   "displayName": "Amul Dairy Whitener",
+   "brand": "Amul",
+   "inStock": true,
+   "isAvail": true,
+   "variations": [
+    {
+     "spinId": "4DTPNNSJU1",
+     "skuId": "ZVVL3DB1Z5",
+     "quantityDescription": "500 g",
+     "displayName": "Amul Dairy Whitener",
+     "brandName": "Amul",
+     "price": {
+      "mrp": 255,
+      "offerPrice": 255,
+      "unitLevelPrice": "51/100 g"
+     },
+     "isInStockAndAvailable": true,
+     "variantInStock": true,
+     "rating": {
+      "value": "4.7",
+      "count": "11.5k"
+     },
+     "sla": {
+      "value": "7",
+      "unit": "MINS"
+     },
+     "vegClassifier": "VEG_CLASSIFIER_INVALID",
+     "maxQuantity": 1,
+     "maxQuantityMessage": "That’s all we have in stock at the moment!"
+    }
+   ],
+   "productId": "F2SX3E5CRA",
+   "parentProductId": "CXXY9OF9J5",
+   "isPromoted": true,
+   "badges": [
+    {
+     "type": "BADGE_TYPE_AD",
+     "text": "Ad",
+     "backgroundColor": "rgba(2,6,12,0.05)"
+    }
+   ]
+  }
+ ],
+ "similarProducts": [
+  {
+   "displayName": "Amul Gold Pasteurised Full Cream Milk",
+   "brand": "Amul",
+   "inStock": true,
+   "isAvail": true,
+   "variations": [
+    {
+     "spinId": "W899J8TO1Z",
+     "skuId": "P3M7U56N01",
+     "quantityDescription": "500 ml x 4",
+     "displayName": "Amul Gold Pasteurised Full Cream Milk",
+     "brandName": "Amul",
+     "price": {
+      "mrp": 148,
+      "offerPrice": 148,
+      "unitLevelPrice": "7.4/100 ml"
+     },
+     "isInStockAndAvailable": true,
+     "variantInStock": true,
+     "rating": {
+      "value": "4.5",
+      "count": "571.2k"
+     },
+     "sla": {
+      "value": "7",
+      "unit": "MINS"
+     },
+     "vegClassifier": "VEG_CLASSIFIER_INVALID",
+     "maxQuantity": 1,
+     "maxQuantityMessage": "Only 1 unit(s) of this item can be added per order."
+    },
+    {
+     "spinId": "TYF3262KU8",
+     "skuId": "Q1ZGKU1C3J",
+     "quantityDescription": "500 ml",
+     "displayName": "Amul Gold Pasteurised Full Cream Milk",
+     "brandName": "Amul",
+     "price": {
+      "mrp": 37,
+      "offerPrice": 37,
+      "unitLevelPrice": "7.4/100 ml"
+     },
+     "isInStockAndAvailable": true,
+     "variantInStock": true,
+     "rating": {
+      "value": "4.5",
+      "count": "571.2k"
+     },
+     "sla": {
+      "value": "7",
+      "unit": "MINS"
+     },
+     "vegClassifier": "VEG_CLASSIFIER_INVALID",
+     "maxQuantity": 20,
+     "maxQuantityMessage": "Only 20 unit(s) of this item can be added per order."
+    }
+   ],
+   "productId": "71KUIARPTF",
+   "parentProductId": "H9Z199XB5M",
+   "isPromoted": false,
+   "badges": [
+    {
+     "type": "BADGE_TYPE_BEST_SELLER",
+     "text": "Bestseller",
+     "backgroundColor": "#238BF4"
+    }
+   ]
+  }
+ ]
+}

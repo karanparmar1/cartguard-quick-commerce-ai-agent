@@ -10,7 +10,11 @@ def format_table(result: SearchResult, limit: int = 10) -> str:
     offers = rank_offers(result.offers)
     if not offers:
         return "No products found."
-    rows = [("#", "Product", "Pack", "Price", "Per unit", "Notes")]
+    show_eta = any(o.delivery_minutes for o in offers[:limit])
+    header = (
+        ["#", "Product", "Pack", "Price", "Per unit"] + (["ETA"] if show_eta else []) + ["Notes"]
+    )
+    rows = [tuple(header)]
     for i, o in enumerate(offers[:limit], 1):
         unit = o.unit_price_paise
         per_unit = f"{format_rupees(round(unit))}/{o.unit_label}" if unit is not None else "-"
@@ -19,8 +23,11 @@ def format_table(result: SearchResult, limit: int = 10) -> str:
             notes.append("OUT OF STOCK")
         if o.sponsored:
             notes.append("sponsored")
+        if o.unit_price_agrees is False:
+            notes.append("CHECK unit price")
         if o.discount_paise:
             notes.append(f"save {format_rupees(o.discount_paise)}")
+        eta = [f"{o.delivery_minutes} min" if o.delivery_minutes else "-"] if show_eta else []
         rows.append(
             (
                 str(i),
@@ -28,6 +35,7 @@ def format_table(result: SearchResult, limit: int = 10) -> str:
                 o.pack_text or "-",
                 format_rupees(o.price_paise),
                 per_unit,
+                *eta,
                 ", ".join(notes),
             )
         )

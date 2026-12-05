@@ -9,6 +9,7 @@ def offer(name, price, pack, stock=5, **kw):
         price_paise=price,
         mrp_paise=price,
         pack_text=pack,
+        in_stock=stock > 0,
         available_quantity=stock,
         **kw,
     )

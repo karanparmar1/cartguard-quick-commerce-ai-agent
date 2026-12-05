@@ -29,7 +29,7 @@ def result(*products):
 def test_parses_the_shape_zepto_really_returns():
     out = parse_search(result(product()))
     (offer,) = out.offers
-    assert (offer.provider, offer.product_id, offer.store_product_id) == ("zepto", "v1", "s1")
+    assert (offer.provider, offer.product_id, offer.secondary_id) == ("zepto", "v1", "s1")
     assert offer.price_paise == 2800 and offer.mrp_paise == 3000
     assert offer.discount_paise == 200 and offer.in_stock and not offer.sponsored
     assert offer.pack.amount == 500 and str(offer.unit_price_paise) == "560.00"  # per 100 ml

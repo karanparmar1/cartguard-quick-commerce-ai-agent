@@ -1,21 +1,18 @@
 """Read Zepto's ``search_products`` response (shape observed live on 2026-12-05).
 
-``structuredContent.products[]`` carries ``productVariantId``, ``storeProductId``, ``name``,
-``price`` and ``mrp`` in paise, ``packSize`` text, ``availableQuantity`` and ``isAd``.
+Prices are PAISE (2800 = ₹28). ``structuredContent.products[]`` carries ``productVariantId``,
+``storeProductId``, ``name``, ``price`` and ``mrp``, ``packSize`` text, ``availableQuantity`` and
+``isAd``.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from .models import Offer, SearchResult
+from .models import Offer, SearchResult, UnexpectedResponse
 
 PROVIDER = "zepto"
 SEARCH_TOOL = "search_products"
-
-
-class UnexpectedResponse(ValueError):
-    """The platform answered in a shape we do not recognise. Never treated as 'no results'."""
 
 
 def search_args(query: str) -> dict[str, Any]:
@@ -58,11 +55,12 @@ def _parse_product(item: Any) -> Offer | None:
     return Offer(
         provider=PROVIDER,
         product_id=pid,
-        store_product_id=str(item.get("storeProductId") or ""),
+        secondary_id=str(item.get("storeProductId") or ""),
         name=name,
         price_paise=price,
         mrp_paise=mrp if mrp >= price else price,
         pack_text=str(item.get("packSize") or ""),
+        in_stock=stock > 0,
         available_quantity=stock,
         sponsored=item.get("isAd") is True,
     )
