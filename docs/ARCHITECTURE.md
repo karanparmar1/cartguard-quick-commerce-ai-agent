@@ -19,7 +19,7 @@ Non-goals: placing orders, multi-user hosting, scraping or reverse-engineered AP
 | Platform | Official agent interface | CartGuard status |
 |----------|--------------------------|------------------|
 | Zepto | Remote MCP `https://mcp.zepto.co.in/mcp` (OAuth) | **supported**: tool list checked live (23 tools) |
-| Swiggy Instamart | Remote MCP `https://mcp.swiggy.com/im` (OAuth 2.1 + PKCE, 16 documented tools) | **experimental**: built from official docs, not yet live-tested |
+| Swiggy Instamart | Remote MCP `https://mcp.swiggy.com/im` (OAuth 2.1 + PKCE, 17 tools seen live) | **experimental**: read-only verified live (addresses, search, cart view); cart writes not yet |
 | Blinkit | **No remote MCP.** Official recipe describes in-page browser tools (`document.modelContext`, see `blinkit.com/llms.txt`) | **planned**: refuses to start with an explanation. Unofficial reverse-engineered APIs are deliberately not used. |
 
 Sources: [Swiggy MCP reference](https://mcp.swiggy.com/builders/docs/reference/instamart/),

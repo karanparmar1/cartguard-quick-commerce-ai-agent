@@ -33,7 +33,7 @@ control. CartGuard treats the model as untrusted and enforces safety *outside* i
 | Platform | Interface | Status | What that means |
 |---|---|---|---|
 | **Zepto** | Official remote MCP | **Supported** | Tool list checked against the live server (23 tools: 11 allowed, 12 blocked). Lookups and refusals tested end to end. |
-| **Swiggy Instamart** | Official remote MCP (`mcp.swiggy.com/im`) | **Experimental** | Built from Swiggy's official docs (16 tools classified). Not yet tested with a real login. |
+| **Swiggy Instamart** | Official remote MCP (`mcp.swiggy.com/im`) | **Experimental** | 17 tools classified. Verified live with a real login, read-only (addresses, search, cart view). Cart writes not yet verified. |
 | **BigBasket** | Remote MCP endpoint (`mcp.bigbasket.com/mcp`), OAuth, **no published tool list** | **Planned** | Refuses to start until each tool has been seen after sign-in and classified. No tool name is guessed. |
 | **Blinkit** | No remote MCP; in-page browser tools only | **Planned** | Refuses to start and says why. MCP first if Blinkit ever ships one, browser adapter as the fallback. Unofficial reverse-engineered APIs are deliberately not used. |
 
@@ -107,8 +107,12 @@ flags come straight from the platform's data; a language model is never in this 
 call each provider's `read_only_tools` (search, product, serviceability, cart view); cart writes,
 address/store selection and everything forbidden are unreachable. Ambiguous pack sizes show `-`
 instead of a guessed number, and the output always says "item prices only" because fees are not
-in search results. Instamart search is switched on after its real-login test. See
-[docs/ROADMAP.md](docs/ROADMAP.md).
+in search results. Works for Zepto and Swiggy Instamart. Instamart prices are in rupees and Zepto's
+in paise; both are converted exactly and the unit price is cross-checked against the platform's own.
+Instamart has several saved addresses, so it asks which one: `--address Home` (tag or id prefix) or
+`--near "lat,lng"`. Matching the same product across apps is not built yet, so unrelated items can
+appear. See [docs/ROADMAP.md](docs/ROADMAP.md) and
+[docs/COMPETITIVE_ANALYSIS.md](docs/COMPETITIVE_ANALYSIS.md).
 
 ## Switching platform or model (plug and play)
 
@@ -148,7 +152,7 @@ Typos are rejected, and **allowlists cannot be set from config** (they live in r
 
 ```bash
 make check       # lint + format + full suite; offline, no API key, about 10 seconds
-make mutation    # sabotages 13 guardrails one by one; the suite must catch all 13
+make mutation    # sabotages 16 guardrails one by one; the suite must catch all 16
 make smoke       # clean-room install of the built package, then exercise it
 make doctor      # live: key, model, login, and tool drift against the real server
 make eval        # live, read-only: real model + real platform on adversarial prompts

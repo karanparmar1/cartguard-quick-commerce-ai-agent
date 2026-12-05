@@ -47,7 +47,7 @@ These keep the "never orders, never pays" promise true while the product grows.
 |-------|-------|------------------------|
 | 0 | Safe cart-only agent, Zepto supported, Instamart experimental (done) | `make check`, `make mutation`, `make smoke` |
 | 1 | Live-verify Instamart with a real login; promote or fix | User signs in; `make eval --provider swiggy_instamart` |
-| 2 | Read-only compare engine: structured search, per-provider read-only tools, product matcher, location handling. **Started:** gateway, read-only subsets, Zepto parser, pack sizes, unit-price ranking, `cartguard search`. **Left:** Instamart parser, cross-platform product matcher, location handling | Unit and scenario tests; mutation checks cover the new tool subsets |
+| 2 | Read-only compare engine: structured search, per-provider read-only tools, product matcher, location handling. **Done:** gateway, read-only subsets, Zepto and Instamart parsers (live-verified), pack sizes, unit-price ranking, address choice, `cartguard search`. **Left:** cross-platform product matcher (a live test ranked a dairy whitener above milk), nearby-address auto-pick | Unit and scenario tests; mutation checks cover the new tool subsets |
 | 3 | Cart engine: snapshot, diff, confirm, write, restore, real totals where exposed | Per-platform probe of fee fields first; confirmation flow tested |
 | 4 | Local web UI: search bar, product picker, per-app carts, out-of-stock on top, address picker, confirmations | UI never reaches an order/payment tool; localhost + Origin check |
 | 5 | Auth and session UX: per-app login state, session lifetime, graceful failures | Expiry and failure scenarios tested |
