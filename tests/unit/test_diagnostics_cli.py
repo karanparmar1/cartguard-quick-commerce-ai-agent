@@ -242,9 +242,11 @@ def test_cli_requires_a_command():
         cli.main([])
 
 
-def test_probe_uses_the_same_gemini_api_version_as_adk():
+def test_probe_uses_the_same_gemini_api_version_as_adk(monkeypatch):
     """Regression: probing on v1 wrongly rejected v1beta-only models such as *-latest aliases."""
     from google.adk.models.google_llm import Gemini
+
+    monkeypatch.setenv("GOOGLE_API_KEY", "fake-key-for-tests")  # building a client needs one
 
     from cartguard.diagnostics import GEMINI_API_VERSION
 
