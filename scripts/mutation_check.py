@@ -67,6 +67,36 @@ MUTANTS: list[tuple[str, str, str, str]] = [
         "state[STATE_SEEN] = [*seen, name]",
         "pass",
     ),
+    (
+        "gateway no longer checks calls against the read-only list",
+        "cartguard/compare/gateway.py",
+        "if tool not in self.spec.read_only_tools:",
+        "if False:",
+    ),
+    (
+        "gateway toolset exposes the full allowlist instead of read-only tools",
+        "cartguard/compare/gateway.py",
+        "tool_filter=list(self.spec.read_only_tools),",
+        "tool_filter=list(self.spec.safe_tools),",
+    ),
+    (
+        "provider validation lets write-named tools into read_only_tools",
+        "cartguard/providers/base.py",
+        "if writers:",
+        "if False:",
+    ),
+    (
+        "update_cart added to Zepto's read-only tools",
+        "cartguard/providers/zepto.py",
+        '"list_saved_addresses",\n        "view_cart",\n    ),',
+        '"list_saved_addresses",\n        "view_cart",\n        "update_cart",\n    ),',
+    ),
+    (
+        "Zepto parser accepts non-integer prices",
+        "cartguard/compare/zepto.py",
+        "if not all(type(v) is int for v in (price, mrp, stock)):",
+        "if False:",
+    ),
 ]
 
 
