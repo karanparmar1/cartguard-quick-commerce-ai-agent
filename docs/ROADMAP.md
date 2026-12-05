@@ -28,10 +28,13 @@ These keep the "never orders, never pays" promise true while the product grows.
 1. **Prices come from tool output, never from model text.** Totals, fees and savings are computed by
    deterministic code from platform responses. A model may *match* products and *explain* results;
    it must not produce a number the user relies on.
-2. **"True totals" depend on what each platform returns.** Zepto's `view_cart` is documented to
-   return ids and quantities only. Whether fees are available must be probed with a confirmed
-   temporary cart. If a platform does not expose fees, the UI says "item prices only" for that app.
-   It never estimates and presents it as final.
+2. **"True totals" depend on what each platform returns.** Instamart documents a bill in
+   `get_cart` (`billBreakdown.lineItems`, `toPay`), and the open-source tool Axe reads it by filling
+   the cart and restoring it. Zepto's `view_cart` returns ids and quantities only; per Axe's source
+   its fees come only from `create_order(confirmOrder: false)`, an order tool, which `AGENTS.md`
+   forbids in allowlists. That is an open decision (see docs/COMPETITIVE_ANALYSIS.md, section 6).
+   If a platform does not expose fees, the UI says "item prices only" for that app. It never
+   estimates and presents it as final.
 3. **Temporary carts are the user's real carts.** Writing them changes real accounts, and on Instamart
    `update_cart` replaces the whole cart. Required: snapshot the existing cart first, show a diff,
    confirm, and offer restore.
