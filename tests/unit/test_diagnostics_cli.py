@@ -385,3 +385,67 @@ def test_cli_search_passes_address_and_near_through(monkeypatch):
         ]
     )
     assert seen == {"address": "Home", "near": (12.9, 77.5)}
+
+
+def _provider_result(provider, price):
+    from cartguard.compare.models import Offer, SearchResult
+
+    return SearchResult(
+        provider,
+        (Offer(provider, f"id-{provider}", "Amul Taaza Milk", price, 3000, "500 ml", True),),
+    )
+
+
+def test_cli_compare_lines_up_the_same_product_and_hides_ids(monkeypatch, capsys):
+    from cartguard import cli
+
+    prices = {"zepto": 2800, "swiggy_instamart": 2500}
+    monkeypatch.setattr(
+        cli,
+        "_search",
+        lambda settings, q, address=None, near=None: _provider_result(
+            settings.provider, prices[settings.provider]
+        ),
+    )
+    args = ["compare", "amul taaza milk", "--providers", "zepto", "swiggy_instamart"]
+    assert cli.main(args) == 0
+    out = capsys.readouterr().out
+    assert "Swiggy Instamart, ₹3 less" in out and "same product" in out
+    assert "id-" not in out and "Item prices only" in out
+
+
+def test_cli_compare_names_the_app_it_could_not_read_and_still_shows_the_rest(monkeypatch, capsys):
+    from cartguard import cli
+    from cartguard.compare import AdapterUnavailable
+
+    def search(settings, q, address=None, near=None):
+        if settings.provider == "swiggy_instamart":
+            raise AdapterUnavailable("login expired")
+        return _provider_result("zepto", 2800)
+
+    monkeypatch.setattr(cli, "_search", search)
+    args = ["compare", "amul taaza milk", "--providers", "zepto", "swiggy_instamart"]
+    assert cli.main(args) == 0
+    out = capsys.readouterr().out
+    assert "Not compared - Swiggy Instamart: login expired" in out
+    assert "only on Zepto" in out
+
+
+def test_cli_compare_fails_when_no_app_answers(monkeypatch, capsys):
+    from cartguard import cli
+    from cartguard.compare import GatewayError
+
+    def boom(settings, q, address=None, near=None):
+        raise GatewayError("down")
+
+    monkeypatch.setattr(cli, "_search", boom)
+    assert cli.main(["compare", "milk", "--providers", "zepto"]) == 1
+    assert "Not compared" in capsys.readouterr().out
+
+
+def test_cli_compare_refuses_planned_providers_up_front(monkeypatch, capsys):
+    from cartguard import cli
+
+    monkeypatch.setattr(cli, "_search", lambda *a, **k: pytest.fail("must not search"))
+    assert cli.main(["compare", "milk", "--providers", "zepto", "blinkit"]) == 1
+    assert "✗" in capsys.readouterr().out

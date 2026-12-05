@@ -203,7 +203,58 @@ def cmd_search(args: argparse.Namespace) -> int:
     except (GatewayError, ReadOnlyViolation, UnexpectedResponse) as exc:
         print(f"✗ {exc}")
         return 1
-    print(format_table(result, limit=args.limit))
+    print(format_table(result, limit=args.limit, query=args.query))
+    return 0
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    """Search several apps and line up the same product side by side. Reads only."""
+    from .compare import AdapterUnavailable, GatewayError, NeedsAddressChoice, ReadOnlyViolation
+    from .compare.comparison import build_comparison, format_comparison
+    from .compare.models import UnexpectedResponse
+
+    try:
+        settings, _ = resolve()
+        near = _parse_near(args.near)
+        specs = [get_provider(p) for p in dict.fromkeys(args.providers)]
+    except (ConfigError, UnknownProviderError, ProviderUnavailableError) as exc:
+        print(f"✗ {exc}")
+        return 1
+    print(
+        f"Comparing {args.query!r} on {', '.join(s.display_name for s in specs)} (read-only)...\n"
+    )
+    results, failed = [], []
+    for spec in specs:
+        try:
+            results.append(
+                _search(
+                    dataclasses.replace(settings, provider=spec.id), args.query, args.address, near
+                )
+            )
+        except NeedsAddressChoice as exc:
+            print(f"✗ {spec.display_name}: {exc}\n")
+            for i, a in enumerate(exc.candidates, 1):
+                print(
+                    f"  {i}. {a.tag or a.category or 'Address'}: {a.line}   (--address {a.id[:8]})"
+                )
+            return 1
+        except (
+            ProviderUnavailableError,
+            AdapterUnavailable,
+            GatewayError,
+            ReadOnlyViolation,
+        ) as exc:
+            failed.append(f"{spec.display_name}: {exc}")
+        except UnexpectedResponse as exc:
+            failed.append(f"{spec.display_name}: unreadable response ({exc})")
+    for line in failed:
+        print(f"! Not compared - {line}")
+    if failed:
+        print()
+    if not results:
+        return 1
+    names = {s.id: s.display_name for s in specs}
+    print(format_comparison(build_comparison(results, args.query), names, limit=args.limit))
     return 0
 
 
@@ -268,6 +319,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--address", help="saved address to search near: id prefix or tag (Instamart)")
     s.add_argument("--near", help="LAT,LON hint to rank nearby saved addresses (Instamart)")
     s.set_defaults(func=cmd_search)
+
+    s = sub.add_parser("compare", help="line up the same product across apps (read-only)")
+    s.add_argument("query", help='e.g. "amul taaza milk"')
+    s.add_argument(
+        "--providers", nargs="+", required=True, help="apps to compare, e.g. zepto swiggy_instamart"
+    )
+    s.add_argument("--limit", type=int, default=10, help="rows to show (default 10)")
+    s.add_argument("--address", help="saved address to search near: id prefix or tag (Instamart)")
+    s.add_argument("--near", help="LAT,LON hint to rank nearby saved addresses (Instamart)")
+    s.set_defaults(func=cmd_compare)
 
     s = sub.add_parser("doctor", help="verify the setup end to end")
     s.add_argument("--offline", action="store_true", help="skip network checks")
