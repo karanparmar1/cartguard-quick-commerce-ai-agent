@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from .matching import relevance
 from .models import SearchResult, format_rupees
 from .ranking import rank_offers
 
 
-def format_table(result: SearchResult, limit: int = 10) -> str:
-    offers = rank_offers(result.offers)
+def format_table(result: SearchResult, limit: int = 10, query: str | None = None) -> str:
+    offers = rank_offers(result.offers, query)
     if not offers:
         return "No products found."
     show_eta = any(o.delivery_minutes for o in offers[:limit])
@@ -19,6 +20,11 @@ def format_table(result: SearchResult, limit: int = 10) -> str:
         unit = o.unit_price_paise
         per_unit = f"{format_rupees(round(unit))}/{o.unit_label}" if unit is not None else "-"
         notes = []
+        fit = relevance(query, o) if query else "full"
+        if fit == "partial":
+            notes.append("partial match")
+        elif fit == "none":
+            notes.append("no word match")
         if not o.in_stock:
             notes.append("OUT OF STOCK")
         if o.sponsored:
@@ -48,5 +54,7 @@ def format_table(result: SearchResult, limit: int = 10) -> str:
         footer.append(f"({len(offers) - limit} more not shown)")
     if result.skipped:
         footer.append(f"{result.skipped} result(s) could not be read and were left out.")
+    if query and any(relevance(query, o) != "full" for o in offers[:limit]):
+        footer.append("Partial matches contain only some of the words you searched for.")
     footer.append("Item prices only. Fees and the final total are not included here.")
     return "\n".join([*lines, "", *footer])

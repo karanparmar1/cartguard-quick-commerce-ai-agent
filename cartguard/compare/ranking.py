@@ -5,21 +5,28 @@ from __future__ import annotations
 from collections.abc import Iterable
 from decimal import Decimal
 
+from .matching import relevance
 from .models import Offer
 
+_TIER = {"full": 0, "partial": 1, "none": 2}
 
-def rank_offers(offers: Iterable[Offer]) -> list[Offer]:
-    """In stock first; cheapest per unit first; unreadable pack sizes after readable ones.
+
+def rank_offers(offers: Iterable[Offer], query: str | None = None) -> list[Offer]:
+    """Best word match first (when a query is given), then in stock, then cheapest per unit.
+
+    Unreadable pack sizes come after readable ones.
 
     Offers with different unit kinds (grams vs millilitres vs pieces) are never compared by unit
     price; they keep a stable order by shelf price within their group. Sponsored items are flagged
-    on the offer, never hidden or boosted.
+    on the offer, never hidden or boosted. Weak word matches are ranked after strong ones, never
+    dropped.
     """
 
-    def key(offer: Offer) -> tuple[int, int, str, Decimal, int, str]:
+    def key(offer: Offer) -> tuple[int, int, int, str, Decimal, int, str]:
         pack = offer.pack
         unit = offer.unit_price_paise
         return (
+            _TIER[relevance(query, offer)] if query else 0,
             0 if offer.in_stock else 1,
             0 if unit is not None else 1,
             pack.kind if pack else "",
