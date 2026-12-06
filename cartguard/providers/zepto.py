@@ -69,5 +69,6 @@ ZEPTO = ProviderSpec(
             "get_user_details",
         }
     ),
+    preconditions={"update_cart": ("view_cart",)},
     playbook=PLAYBOOK,
 )

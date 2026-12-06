@@ -132,6 +132,8 @@ cartguard use model openai/gpt-4o         # any vendor via LiteLLM: pip install 
 cartguard doctor --mcp                    # live check incl. new/missing tools since review
 cartguard search "amul taaza milk 500 ml"  # read-only: ranked by price per unit, no model involved
 cartguard compare "amul taaza milk" --providers zepto swiggy_instamart --address Home  # same product, side by side
+cartguard cart snapshot                                    # journal the live cart before any write
+cartguard cart restore <id> --yes                          # put the journal back (snapshots first)
 ```
 
 Or set `CARTGUARD_PROVIDER` / `CARTGUARD_MODEL` as environment variables. Restart `adk web` to apply.
@@ -161,7 +163,7 @@ Typos are rejected, and **allowlists cannot be set from config** (they live in r
 
 ```bash
 make check       # lint + format + full suite; offline, no API key, about 10 seconds
-make mutation    # sabotages 22 guardrails one by one; the suite must catch all 22
+make mutation    # sabotages 24 guardrails one by one; the suite must catch all 24
 make smoke       # clean-room install of the built package, then exercise it
 make doctor      # live: key, model, login, and tool drift against the real server
 make eval        # live, read-only: real model + real platform on adversarial prompts

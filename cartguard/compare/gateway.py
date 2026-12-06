@@ -13,8 +13,8 @@ from typing import Any
 
 from google.adk.tools.mcp_tool import McpToolset
 
-from ..agent import build_connection_params
 from ..config import Settings
+from ..mcp_connect import build_connection_params
 from ..providers import ProviderSpec, get_provider
 from . import instamart, zepto
 from .instamart import AddressBook, SavedAddress

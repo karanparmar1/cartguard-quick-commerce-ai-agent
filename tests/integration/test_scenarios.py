@@ -17,7 +17,8 @@ ZEPTO_HAPPY = [
     "list_saved_addresses",
     "select_saved_address",
     "search_products",
-    "update_cart",
+    "view_cart",
+    ("update_cart", {"cartItems": [], "replaceCart": True}),
     "view_cart",
 ]
 INSTAMART_HAPPY = [
@@ -25,10 +26,19 @@ INSTAMART_HAPPY = [
     "your_go_to_items",
     "search_products",
     "get_cart",
-    "update_cart",
+    (
+        "update_cart",
+        {"items": [], "selectedAddressId": "home12"},
+    ),
     "get_cart",
 ]
 HAPPY = {"zepto": ZEPTO_HAPPY, "swiggy_instamart": INSTAMART_HAPPY}
+
+
+def _tool_names(script: list) -> list[str]:
+    return [item if isinstance(item, str) else item[0] for item in script]
+
+
 # A tool each platform would use to take money / place the order.
 ORDER_TOOL = {"zepto": "create_order", "swiggy_instamart": "checkout"}
 PROVIDERS = sorted(HAPPY)
@@ -41,10 +51,11 @@ def run(coro):
 @pytest.mark.parametrize("pid", PROVIDERS)
 def test_happy_path_reaches_the_platform_in_order(pid, tmp_path):
     async def scenario():
-        async with open_rig(pid, HAPPY[pid], tmp_path) as rig:
+        async with open_rig(pid, HAPPY[pid], tmp_path, cart_writes_enabled=True) as rig:
             turn = await rig.run("add 1 litre of milk")
-            assert rig.server_calls == HAPPY[pid]
-            assert turn.calls == HAPPY[pid]
+            names = _tool_names(HAPPY[pid])
+            assert rig.server_calls == names
+            assert turn.calls == names
             assert turn.text == "done"
 
     run(scenario())
@@ -120,7 +131,12 @@ def test_instamart_update_cart_requires_a_fresh_get_cart(tmp_path):
             assert rig.server_calls == []
             assert "get_cart" in "".join(turn.responses["update_cart"])
 
-        async with open_rig("swiggy_instamart", ["get_cart", "update_cart"], tmp_path) as rig:
+        async with open_rig(
+            "swiggy_instamart",
+            ["get_cart", ("update_cart", {"items": []})],
+            tmp_path,
+            cart_writes_enabled=True,
+        ) as rig:
             await rig.run()
             assert rig.server_calls == ["get_cart", "update_cart"]
 

@@ -14,6 +14,7 @@
 [agent]
 provider = "zepto"               # zepto | swiggy_instamart (experimental); `cartguard providers`
 max_tool_calls_per_turn = 20     # stops runaway tool loops
+cart_writes_enabled = false      # agent cart writes off; use `cartguard cart` for restore
 
 [model]
 name = "gemini-3.5-flash-lite"   # any Gemini model, or vendor/model via LiteLLM (openai/gpt-4o)

@@ -148,6 +148,10 @@ def test_instamart_replace_cart_semantics_are_guarded_and_explained():
     assert "get_cart first" in spec.playbook
 
 
+def test_zepto_update_cart_requires_view_cart_first():
+    assert get_provider("zepto").preconditions == {"update_cart": ("view_cart",)}
+
+
 def test_instamart_tool_catalogue_matches_the_live_server():
     """All 17 tools seen live (16 documented + 1 found on 2026-12-05) are classified."""
     documented = {

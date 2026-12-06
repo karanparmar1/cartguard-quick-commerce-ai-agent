@@ -137,12 +137,11 @@ Adopt what is proven, keep our safety edge, and do not copy what breaks our rule
 - Let a model produce a number the user relies on.
 - Run hosted for other people before the terms are cleared.
 
-## 6. Open decisions
+## 6. Decisions (locked)
 
-1. **Zepto fees need an order tool.** Per Axe's source, the only fee source is
-   `create_order(confirmOrder: false)`. `AGENTS.md` forbids order tools in `safe_tools`. Options:
-   (a) a separate preview-only component that accepts only `confirmOrder` literally `false` plus an
-   address id, with its own mutation checks, and an amended `AGENTS.md`; (b) keep Zepto at "item
-   prices only" and give true totals for Instamart only.
-2. **Approve cart writes against your real carts** (snapshot, confirm, restore), starting with an
-   Instamart probe on an empty cart to confirm that MCP carts are separate from the phone app.
+1. **Zepto true totals: item prices only.** We will not add an order-tool exception for fee
+   previews. Instamart true totals use documented `get_cart` bill fields after a controlled
+   fill/restore. Zepto stays at item prices until the platform exposes fees without checkout.
+2. **Cart writes: safeguards first, then your approval.** Journal + validation + `cartguard cart
+   restore` are built; the agent keeps `agent.cart_writes_enabled = false` until you enable it
+   after a probe on an empty cart.

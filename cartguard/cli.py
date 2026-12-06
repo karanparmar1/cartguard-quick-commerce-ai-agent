@@ -258,6 +258,108 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_cart_snapshot(args: argparse.Namespace) -> int:
+    from .cart import CartWriteError
+    from .cart.session import CartSession
+    from .config import resolve
+
+    try:
+        settings, _ = resolve()
+        if args.provider:
+            settings = dataclasses.replace(settings, provider=args.provider)
+        get_provider(settings.provider)
+    except (ConfigError, UnknownProviderError, ProviderUnavailableError) as exc:
+        print(f"✗ {exc}")
+        return 1
+
+    async def go():
+        async with CartSession(settings) as session:
+            return await session.snapshot()
+
+    try:
+        record = asyncio.run(go())
+    except CartWriteError as exc:
+        print(f"✗ {exc}")
+        return 1
+    print(f"✓ Snapshot {record.id}\n{CartSession.describe(record)}")
+    return 0
+
+
+def cmd_cart_list(args: argparse.Namespace) -> int:
+    from .cart import Journal
+    from .config import resolve
+
+    try:
+        settings, _ = resolve()
+        provider = args.provider or settings.provider
+        if args.provider:
+            get_provider(provider)
+    except (ConfigError, UnknownProviderError, ProviderUnavailableError) as exc:
+        print(f"✗ {exc}")
+        return 1
+    rows = Journal().list_ids(provider if args.provider else None)
+    if not rows:
+        print("No snapshots yet. Run: cartguard cart snapshot")
+        return 0
+    for prov, sid, when in rows[: args.limit]:
+        print(f"{prov:<18} {sid}  ({when})")
+    return 0
+
+
+def cmd_cart_show(args: argparse.Namespace) -> int:
+    from .cart import CartWriteError, Journal
+    from .cart.session import CartSession
+    from .config import resolve
+
+    try:
+        settings, _ = resolve()
+        provider = args.provider or settings.provider
+        get_provider(provider)
+        record = Journal().load(provider, args.snapshot_id)
+    except (ConfigError, UnknownProviderError, ProviderUnavailableError, CartWriteError) as exc:
+        print(f"✗ {exc}")
+        return 1
+    print(f"Snapshot {record.id} ({record.created_at})\n{CartSession.describe(record)}")
+    return 0
+
+
+def cmd_cart_restore(args: argparse.Namespace) -> int:
+    from .cart import CartWriteError
+    from .cart.session import CartSession
+    from .config import resolve
+
+    if not args.yes:
+        print("✗ This writes your real cart on the platform. Pass --yes to confirm.")
+        return 1
+    try:
+        settings, _ = resolve()
+        provider = args.provider or settings.provider
+        settings = dataclasses.replace(settings, provider=provider)
+        get_provider(provider)
+        from .cart.journal import Journal
+
+        record = Journal().load(provider, args.snapshot_id)
+    except (ConfigError, UnknownProviderError, ProviderUnavailableError, CartWriteError) as exc:
+        print(f"✗ {exc}")
+        return 1
+
+    async def go():
+        async with CartSession(settings) as session:
+            return await session.restore(record, verify=not args.no_verify)
+
+    try:
+        result = asyncio.run(go())
+    except CartWriteError as exc:
+        print(f"✗ {exc}")
+        return 1
+    print(
+        f"✓ Restored snapshot {args.snapshot_id}\n"
+        f"  Journal before write: {result.journal_before_write.id}\n"
+        f"  Verified: {result.verified}"
+    )
+    return 0
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     """Create .env with your Gemini API key (hidden input), verified before saving."""
     if ENV_PATH.exists() and not args.force:
@@ -329,6 +431,33 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--address", help="saved address to search near: id prefix or tag (Instamart)")
     s.add_argument("--near", help="LAT,LON hint to rank nearby saved addresses (Instamart)")
     s.set_defaults(func=cmd_compare)
+
+    cart = sub.add_parser("cart", help="crash-safe cart snapshots and restore")
+    cart_sub = cart.add_subparsers(dest="cart_command", required=True)
+    s = cart_sub.add_parser("snapshot", help="read the live cart and save a local journal entry")
+    s.add_argument("--provider", help="platform (default: configured provider)")
+    s.set_defaults(func=cmd_cart_snapshot)
+    s = cart_sub.add_parser("list", help="list local snapshot ids")
+    s.add_argument("--provider", help="filter by platform")
+    s.add_argument("--limit", type=int, default=20)
+    s.set_defaults(func=cmd_cart_list)
+    s = cart_sub.add_parser("show", help="show one snapshot (no ids from platform)")
+    s.add_argument("snapshot_id", help="id from cart list")
+    s.add_argument("--provider", help="platform (default: configured provider)")
+    s.set_defaults(func=cmd_cart_show)
+    s = cart_sub.add_parser(
+        "restore",
+        help="restore a snapshot to the platform (snapshot first, then write)",
+    )
+    s.add_argument("snapshot_id")
+    s.add_argument("--provider", help="platform (default: configured provider)")
+    s.add_argument("--yes", action="store_true", help="confirm you want to write the real cart")
+    s.add_argument(
+        "--no-verify",
+        action="store_true",
+        help="skip post-restore fingerprint check",
+    )
+    s.set_defaults(func=cmd_cart_restore)
 
     s = sub.add_parser("doctor", help="verify the setup end to end")
     s.add_argument("--offline", action="store_true", help="skip network checks")

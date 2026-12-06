@@ -51,6 +51,8 @@ class Settings:
     allow_custom_mcp_host: bool = False
     mcp_remote_version: str = DEFAULT_MCP_REMOTE_VERSION
     mcp_timeout_s: float = DEFAULT_MCP_TIMEOUT_S
+    # When false, the agent may not call update_cart (use cartguard cart restore instead).
+    cart_writes_enabled: bool = False
 
     def __post_init__(self) -> None:
         if not self.provider.strip():
@@ -100,6 +102,12 @@ FIELD_SPECS: dict[str, tuple[str, str, str, type]] = {
     ),
     "mcp_remote_version": ("mcp", "remote_version", "CARTGUARD_MCP_REMOTE_VERSION", str),
     "mcp_timeout_s": ("mcp", "timeout_s", "CARTGUARD_MCP_TIMEOUT_S", float),
+    "cart_writes_enabled": (
+        "agent",
+        "cart_writes_enabled",
+        "CARTGUARD_CART_WRITES_ENABLED",
+        bool,
+    ),
 }
 
 

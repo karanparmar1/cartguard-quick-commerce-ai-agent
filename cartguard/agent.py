@@ -12,30 +12,14 @@ from typing import Any
 
 from google.adk.agents import LlmAgent
 from google.adk.tools.mcp_tool import McpToolset
-from google.adk.tools.mcp_tool.mcp_session_manager import StdioConnectionParams
 from google.genai import types
-from mcp import StdioServerParameters
 
-from .config import Settings, resolve_mcp_url
+from .config import Settings
 from .guardrails import ToolPolicy
+from .mcp_connect import build_connection_params
 from .models import is_gemini_api_model, resolve_model
 from .prompts import build_instruction
 from .providers import ProviderSpec, get_provider
-
-
-def build_connection_params(settings: Settings, spec: ProviderSpec) -> StdioConnectionParams:
-    """The pinned ``mcp-remote`` bridge to the provider's official, host-checked URL."""
-    return StdioConnectionParams(
-        server_params=StdioServerParameters(
-            command="npx",
-            args=[
-                "-y",
-                f"mcp-remote@{settings.mcp_remote_version}",
-                resolve_mcp_url(settings, spec),
-            ],
-        ),
-        timeout=settings.mcp_timeout_s,
-    )
 
 
 def build_toolset(
@@ -84,7 +68,11 @@ def build_agent(
     """
     settings = settings or Settings.load()
     spec = get_provider(settings.provider)  # raises for unknown / planned providers
-    policy = ToolPolicy.from_spec(spec, settings.max_tool_calls_per_turn)
+    policy = ToolPolicy.from_spec(
+        spec,
+        settings.max_tool_calls_per_turn,
+        cart_writes_enabled=settings.cart_writes_enabled,
+    )
     return LlmAgent(
         model=model if model is not None else resolve_model(settings.model),
         name="cartguard",
@@ -94,6 +82,7 @@ def build_agent(
         instruction=build_instruction(spec),
         tools=[toolset if toolset is not None else build_toolset(settings, spec)],
         before_tool_callback=policy.callback(),
+        after_tool_callback=policy.after_callback(),
         generate_content_config=build_generate_config(settings),
     )
 

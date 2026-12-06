@@ -4,7 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from cartguard.guardrails import STATE_CALLS, STATE_SEEN, ToolPolicy
+from cartguard.guardrails import (
+    STATE_CALLS,
+    STATE_SEEN,
+    STATE_SNAPSHOT_ID,
+    ToolPolicy,
+)
 from cartguard.providers import get_provider, list_providers
 
 RUNNABLE = [p for p in list_providers() if p.is_runnable]
@@ -22,15 +27,24 @@ def policy(spec_id="zepto", **kw) -> ToolPolicy:
     return ToolPolicy.from_spec(get_provider(spec_id), **kw)
 
 
+def test_zepto_update_cart_requires_view_cart_first():
+    cb = policy("zepto").callback()
+    c = ctx()
+    assert cb(tool("update_cart"), {"cartItems": []}, c) is not None
+    assert cb(tool("view_cart"), {}, c) is None
+
+
 @pytest.mark.parametrize("spec", RUNNABLE, ids=lambda s: s.id)
 def test_callback_allows_every_safe_tool_when_preconditions_met(spec):
     cb = ToolPolicy.from_spec(spec, max_calls_per_turn=100).callback()
     c = ctx()
     for name in spec.safe_tools:
-        if name in spec.preconditions:
+        if name in spec.preconditions or name == "update_cart":
             continue
         assert cb(tool(name), {}, c) is None
-    for name in spec.preconditions:  # run these last, after their prerequisites
+    for name in spec.preconditions:
+        if name == "update_cart":
+            continue
         assert cb(tool(name), {}, c) is None
 
 
@@ -55,9 +69,41 @@ def test_precondition_must_be_met_in_the_same_turn():
     blocked = cb(tool("update_cart"), {}, c)
     assert blocked is not None and "get_cart" in blocked["error"]
     assert cb(tool("get_cart"), {}, c) is None
-    assert cb(tool("update_cart"), {}, c) is None
+    blocked = cb(tool("update_cart"), {"items": []}, c)
+    assert blocked is not None and "snapshot" in blocked["error"].lower()
     # a fresh turn (new temp state) must read the cart again
-    assert cb(tool("update_cart"), {}, ctx()) is not None
+    assert cb(tool("update_cart"), {"items": []}, ctx()) is not None
+
+
+def test_update_cart_requires_enabled_flag_and_valid_args():
+    cb = policy("swiggy_instamart", cart_writes_enabled=True).callback()
+    c = ctx()
+    assert cb(tool("get_cart"), {}, c) is None
+    c.state[STATE_SNAPSHOT_ID] = "20260101T000000Z-deadbeef"
+    blocked = cb(tool("update_cart"), {"items": [{"spinId": "x", "skuId": "y", "quantity": 1}]}, c)
+    assert blocked is not None and "refusing" in blocked["error"].lower()
+    good = {
+        "items": [{"spinId": "spin_ab12", "skuId": "sku_cd34", "quantity": 1}],
+        "selectedAddressId": "home12",
+    }
+    assert cb(tool("update_cart"), good, c) is None
+
+
+def test_update_cart_without_snapshot_id_is_blocked_even_after_get_cart():
+    cb = policy("swiggy_instamart", cart_writes_enabled=True).callback()
+    c = ctx()
+    assert cb(tool("get_cart"), {}, c) is None
+    blocked = cb(tool("update_cart"), {"items": []}, c)
+    assert blocked is not None and "snapshot" in blocked["error"].lower()
+
+
+def test_cart_writes_disabled_by_default():
+    cb = policy("swiggy_instamart").callback()
+    c = ctx()
+    c.state[STATE_SNAPSHOT_ID] = "snap"
+    c.state[STATE_SEEN] = ["get_cart"]
+    blocked = cb(tool("update_cart"), {"items": []}, c)
+    assert blocked is not None and "disabled" in blocked["error"].lower()
 
 
 def test_blocked_calls_are_not_recorded_as_seen():

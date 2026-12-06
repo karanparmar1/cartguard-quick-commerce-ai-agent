@@ -151,6 +151,18 @@ MUTANTS: list[tuple[str, str, str, str]] = [
         "if verdict is None or not _mrp_disagrees(a, b):",
         "if verdict is None or True:",
     ),
+    (
+        "cart validator accepts an out-of-range quantity",
+        "cartguard/cart/validate.py",
+        "if not isinstance(qty, int) or isinstance(qty, bool) or qty < 1 or qty > _MAX_QTY:",
+        "if not isinstance(qty, int) or isinstance(qty, bool) or qty < 1:",
+    ),
+    (
+        "agent cart writes allowed without a snapshot id",
+        "cartguard/guardrails.py",
+        "if not state.get(STATE_SNAPSHOT_ID):",
+        "if False:",
+    ),
 ]
 
 

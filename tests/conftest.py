@@ -148,23 +148,19 @@ def make_rig(
     use_filter: bool = True,
     max_calls: int = 20,
     inject: tuple[str, ...] = (),
+    cart_writes_enabled: bool = False,
+    structured: dict | None = None,
 ) -> Rig:
     spec: ProviderSpec = get_provider(provider_id)
-    surface = sorted(spec.safe_tools + tuple(spec.forbidden_tools) + (EXTRA_UNREVIEWED_TOOL,))
     log_path = tmp_path / f"calls-{provider_id}.jsonl"
-    params = StdioConnectionParams(
-        server_params=StdioServerParameters(
-            command=sys.executable,
-            args=[str(FAKE_SERVER)],
-            env={
-                "FAKE_MCP_LOG": str(log_path),
-                "FAKE_MCP_TOOLS": json.dumps(surface),
-                "FAKE_MCP_INJECT": json.dumps(list(inject)),
-            },
-        ),
-        timeout=30,
+    cart_body = {"items": []}
+    structured = structured or {"get_cart": cart_body, "view_cart": cart_body}
+    params = fake_server_params(provider_id, log_path, inject=inject, structured=structured)
+    settings = Settings(
+        provider=provider_id,
+        max_tool_calls_per_turn=max_calls,
+        cart_writes_enabled=cart_writes_enabled,
     )
-    settings = Settings(provider=provider_id, max_tool_calls_per_turn=max_calls)
     toolset = (
         build_toolset(settings, spec, connection_params=params)
         if use_filter

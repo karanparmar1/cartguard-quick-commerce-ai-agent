@@ -33,6 +33,9 @@ dist/
 # MCP auth cache (mcp-remote OAuth tokens)
 .mcp-auth/
 
+# Local cart snapshot journal (may contain product names from your carts)
+.cartguard/
+
 # Editor / OS files
 .vscode/
 .idea/
